@@ -28,10 +28,16 @@ def test_alembic_up_down(database_url: str) -> None:
     cfg = _alembic(database_url)
     engine = create_engine(database_url)
     command.upgrade(cfg, "head")
-    assert "app_meta" in inspect(engine).get_table_names()
+    tables = set(inspect(engine).get_table_names())
+    assert {"app_meta", "sources", "stage_runs"} <= tables
+    command.downgrade(cfg, "0001")
+    tables = set(inspect(engine).get_table_names())
+    assert "app_meta" in tables
+    assert not {"sources", "stage_runs"} & tables
     command.downgrade(cfg, "base")
     assert "app_meta" not in inspect(engine).get_table_names()
     command.upgrade(cfg, "head")
+    engine.dispose()
 
 
 def test_health_db_and_redis(
