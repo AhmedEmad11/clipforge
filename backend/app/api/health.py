@@ -10,8 +10,8 @@ from app.services import health as svc
 router = APIRouter()
 
 
-@router.get("/health", response_model=svc.HealthReport)
-def health(request: Request) -> svc.HealthReport:
+@router.get("/health", response_model=svc.HealthResponse)
+def health(request: Request) -> svc.HealthResponse:
     settings = get_settings()
     return svc.build_report(
         __version__,

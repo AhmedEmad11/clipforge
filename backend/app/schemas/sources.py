@@ -1,0 +1,106 @@
+from datetime import datetime
+from typing import Annotated, Any
+from uuid import UUID
+
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
+
+from app.core.enums import (
+    PERMISSION_NOTE_MAX_LENGTH,
+    PermissionType,
+    SourceOrigin,
+    SourceStatus,
+    StageStatus,
+)
+
+PermissionNote = Annotated[
+    str,
+    StringConstraints(strip_whitespace=True, min_length=1, max_length=PERMISSION_NOTE_MAX_LENGTH),
+]
+
+
+class _PermissionIn(BaseModel):
+    permission_type: PermissionType
+    permission_note: PermissionNote = Field(
+        description="Short note proving authorization, e.g. a campaign name or link (FR-SRC-03)."
+    )
+
+
+class UploadCreate(_PermissionIn):
+    filename: str = Field(min_length=1, max_length=500)
+    size_bytes: int = Field(gt=0)
+
+
+class UrlSourceCreate(_PermissionIn):
+    url: str = Field(min_length=1, max_length=2048)
+
+    @field_validator("url")
+    @classmethod
+    def _strip(cls, value: str) -> str:
+        return value.strip()
+
+
+class UploadState(BaseModel):
+    source_id: UUID
+    status: SourceStatus
+    received_bytes: int
+    total_bytes: int
+    chunk_bytes: int
+
+
+class StageRunOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    stage: str
+    status: StageStatus
+    attempts: int
+    max_attempts: int
+    progress: float | None
+    started_at: datetime | None
+    finished_at: datetime | None
+    error: str | None
+    output_ref: dict[str, Any] | None
+
+
+class SourceSummary(BaseModel):
+    id: UUID
+    origin: SourceOrigin
+    url: str | None
+    original_filename: str | None
+    status: SourceStatus
+    permission_type: PermissionType
+    size_bytes: int | None
+    duration_s: float | None
+    width: int | None
+    height: int | None
+    created_at: datetime
+    current_stage: str | None = Field(
+        description="The stage that is running, queued or failed; otherwise the last finished one."
+    )
+    current_stage_status: StageStatus | None
+    current_stage_progress: float | None
+    error: str | None
+    disk_usage_bytes: int
+
+
+class SourceDetail(SourceSummary):
+    permission_note: str
+    file_path: str | None
+    fps: float | None
+    video_codec: str | None
+    audio_codec: str | None
+    language: str | None
+    updated_at: datetime
+    stages: list[StageRunOut]
+
+
+class SourceList(BaseModel):
+    items: list[SourceSummary]
+
+
+class OffsetConflict(BaseModel):
+    detail: str
+    received_bytes: int
+
+
+class ErrorDetail(BaseModel):
+    detail: str

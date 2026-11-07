@@ -14,7 +14,7 @@ class CheckResult(BaseModel):
     detail: str | None = None
 
 
-class HealthReport(BaseModel):
+class HealthResponse(BaseModel):
     status: str
     version: str
     checks: dict[str, CheckResult]
@@ -47,7 +47,7 @@ def check_ollama(provider: LLMProvider, model: str) -> CheckResult:
     return CheckResult(ok=True, detail=f"model '{model}' available")
 
 
-def build_report(version: str, checks: dict[str, Callable[[], CheckResult]]) -> HealthReport:
+def build_report(version: str, checks: dict[str, Callable[[], CheckResult]]) -> HealthResponse:
     results = {name: fn() for name, fn in checks.items()}
     status = "ok" if all(r.ok for r in results.values()) else "degraded"
-    return HealthReport(status=status, version=version, checks=results)
+    return HealthResponse(status=status, version=version, checks=results)
