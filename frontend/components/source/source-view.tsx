@@ -109,7 +109,7 @@ export function SourceView({ id }: { id: string }) {
             <div className="flex flex-wrap items-center gap-2 text-sm">
               <StatusBadge status={s.status} />
               <span className="text-muted-foreground">
-                {s.origin === "upload" ? "Uploaded file" : "From URL"}
+                {s.origin === "upload" ? "Uploaded file" : s.origin === "inbox" ? "Inbox" : "From URL"}
               </span>
             </div>
           </div>

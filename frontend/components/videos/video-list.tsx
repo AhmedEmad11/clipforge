@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useState } from "react";
 
+import { InboxCard } from "@/components/videos/inbox-card";
 import { AddVideoDialog } from "@/components/videos/add-video-dialog";
 import { StatusBadge, stageLabel } from "@/components/videos/status-badge";
 import { Button } from "@/components/ui/button";
@@ -12,6 +13,12 @@ import { Progress } from "@/components/ui/progress";
 import { describeApiError } from "@/lib/api/errors";
 import { fetchSources, isSourceActive, sourceKeys, sourceName, type SourceSummary } from "@/lib/api/sources";
 import { formatBytes, formatDateTime, formatDuration, formatPercent, formatResolution } from "@/lib/format";
+
+const ORIGIN_LABELS: Record<string, string> = { upload: "Upload", url: "URL", inbox: "Inbox" };
+
+export function originLabel(origin: string): string {
+  return ORIGIN_LABELS[origin] ?? origin;
+}
 
 export function StageCell({ source }: { source: SourceSummary }) {
   if (!source.current_stage) return <span className="text-muted-foreground">—</span>;
@@ -62,7 +69,7 @@ export function VideoTable({ items }: { items: SourceSummary[] }) {
                   {sourceName(s)}
                 </Link>
               </td>
-              <td className="px-2 py-2">{s.origin === "upload" ? "Upload" : "URL"}</td>
+              <td className="px-2 py-2">{originLabel(s.origin)}</td>
               <td className="px-2 py-2">
                 <StatusBadge status={s.status} />
               </td>
@@ -97,6 +104,8 @@ export function VideoList() {
         <h1 className="text-2xl font-semibold tracking-tight">Videos</h1>
         <Button onClick={() => setAdding(true)}>Add video</Button>
       </div>
+
+      <InboxCard />
 
       <Card>
         <CardHeader>

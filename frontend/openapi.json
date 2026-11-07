@@ -586,6 +586,88 @@
           }
         }
       }
+    },
+    "/api/inbox": {
+      "get": {
+        "tags": [
+          "inbox"
+        ],
+        "summary": "List Inbox",
+        "operationId": "list_inbox",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InboxList"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/inbox/import": {
+      "post": {
+        "tags": [
+          "inbox"
+        ],
+        "summary": "Import Inbox File",
+        "operationId": "import_inbox_file",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InboxImport"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SourceDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -665,6 +747,102 @@
           "checks"
         ],
         "title": "HealthResponse"
+      },
+      "InboxImport": {
+        "properties": {
+          "relative_path": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Relative Path"
+          },
+          "permission_type": {
+            "$ref": "#/components/schemas/PermissionType"
+          },
+          "permission_note": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Permission Note"
+          }
+        },
+        "type": "object",
+        "required": [
+          "relative_path",
+          "permission_type",
+          "permission_note"
+        ],
+        "title": "InboxImport"
+      },
+      "InboxItem": {
+        "properties": {
+          "relative_path": {
+            "type": "string",
+            "title": "Relative Path"
+          },
+          "size_bytes": {
+            "type": "integer",
+            "title": "Size Bytes"
+          },
+          "modified_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Modified At"
+          },
+          "status": {
+            "$ref": "#/components/schemas/InboxItemStatus"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "relative_path",
+          "size_bytes",
+          "modified_at",
+          "status"
+        ],
+        "title": "InboxItem"
+      },
+      "InboxItemStatus": {
+        "type": "string",
+        "enum": [
+          "needs_permission",
+          "unsupported",
+          "waiting"
+        ],
+        "title": "InboxItemStatus"
+      },
+      "InboxList": {
+        "properties": {
+          "inbox_path_hint": {
+            "type": "string",
+            "title": "Inbox Path Hint",
+            "description": "Host folder to show to the owner."
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/InboxItem"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "inbox_path_hint",
+          "items"
+        ],
+        "title": "InboxList"
       },
       "JobCreated": {
         "properties": {
@@ -1014,7 +1192,8 @@
         "type": "string",
         "enum": [
           "upload",
-          "url"
+          "url",
+          "inbox"
         ],
         "title": "SourceOrigin"
       },

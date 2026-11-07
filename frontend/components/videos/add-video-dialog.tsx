@@ -1,16 +1,17 @@
 "use client";
 
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
-import { Input, Select, Textarea } from "@/components/ui/input";
+import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Progress } from "@/components/ui/progress";
-import { PERMISSION_LABELS } from "@/components/videos/status-badge";
+import { PermissionFields } from "@/components/videos/permission-fields";
+import { fetchInbox, inboxKeys } from "@/lib/api/inbox";
 import { ApiRequestError, describeApiError } from "@/lib/api/errors";
 import {
   completeUpload,
@@ -22,7 +23,7 @@ import {
 } from "@/lib/api/sources";
 import { formatBytes, formatSpeed } from "@/lib/format";
 import { UploadCancelledError, UploadError, uploadFile, type UploadProgress } from "@/lib/upload";
-import { ALLOWED_EXTENSIONS, NOTE_MAX_LENGTH, validateAddVideo } from "@/lib/validation";
+import { ALLOWED_EXTENSIONS, validateAddVideo } from "@/lib/validation";
 
 type Mode = "upload" | "url";
 
@@ -51,6 +52,7 @@ export function AddVideoDialog({
   const [session, setSession] = useState<UploadSession | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const router = useRouter();
+  const inbox = useQuery({ queryKey: inboxKeys.list(), queryFn: fetchInbox, enabled: open });
   const queryClient = useQueryClient();
 
   const uploading = submitting && mode === "upload";
@@ -257,46 +259,19 @@ export function AddVideoDialog({
           </div>
         )}
 
-        <div className="space-y-1.5">
-          <Label htmlFor="permission-type">Permission type</Label>
-          <Select
-            id="permission-type"
-            value={permissionType}
-            disabled={locked}
-            onChange={(e) => setPermissionType(e.target.value as PermissionType)}
-          >
-            {(Object.keys(PERMISSION_LABELS) as PermissionType[]).map((k) => (
-              <option key={k} value={k}>
-                {PERMISSION_LABELS[k]}
-              </option>
-            ))}
-          </Select>
-        </div>
+        <PermissionFields
+          type={permissionType}
+          note={note}
+          disabled={locked}
+          error={noteError}
+          onTypeChange={setPermissionType}
+          onNoteChange={setNote}
+          onNoteBlur={() => setTouched((t) => ({ ...t, note: true }))}
+        />
 
-        <div className="space-y-1.5">
-          <Label htmlFor="permission-note">Permission note</Label>
-          <Textarea
-            id="permission-note"
-            value={note}
-            maxLength={NOTE_MAX_LENGTH}
-            disabled={locked}
-            aria-invalid={!!noteError}
-            aria-describedby="permission-note-help"
-            onChange={(e) => setNote(e.target.value)}
-            onBlur={() => setTouched((t) => ({ ...t, note: true }))}
-          />
-          <p id="permission-note-help" className="text-muted-foreground flex justify-between text-xs">
-            <span>e.g. campaign name or link</span>
-            <span>
-              {note.length}/{NOTE_MAX_LENGTH}
-            </span>
-          </p>
-          {noteError && (
-            <p role="alert" className="text-destructive text-sm">
-              {noteError}
-            </p>
-          )}
-        </div>
+        <p className="text-muted-foreground text-xs">
+          Tip: you can also drop files into <code>{inbox.data?.inbox_path_hint ?? "~/ClipForge/inbox"}</code>.
+        </p>
 
         {session && (
           <div className="space-y-2" data-testid="upload-progress">
