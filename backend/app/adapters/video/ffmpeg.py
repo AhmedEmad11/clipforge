@@ -152,3 +152,44 @@ def run_extract_audio(
     if returncode != 0:
         detail = (errors or ["unknown error"])[-1].replace(str(src), "the file")
         raise MediaToolError(f"ffmpeg could not extract the audio: {detail}")
+
+
+def build_loudness_args(src: str | Path) -> list[str]:
+    """Per-second RMS level (dBFS) printed to stdout (FR-HLT-04). `asetnsamples` cuts the audio
+    into exactly one-second frames at 16 kHz and `astats reset=1` measures each frame alone."""
+    return [
+        "ffmpeg",
+        "-hide_banner",
+        "-nostdin",
+        "-v",
+        "error",
+        "-i",
+        str(src),
+        "-vn",
+        "-af",
+        "asetnsamples=n=16000:p=0,astats=metadata=1:reset=1,"
+        "ametadata=mode=print:key=lavfi.astats.Overall.RMS_level:file=-",
+        "-f",
+        "null",
+        "-",
+    ]
+
+
+def run_loudness_analysis(src: str | Path, *, timeout: float = 3600) -> list[float]:
+    """Return the per-second RMS series of a 16 kHz audio file. Raises MediaToolError."""
+    from app.core.loudness import parse_rms_series
+
+    try:
+        result = subprocess.run(  # noqa: S603
+            build_loudness_args(src), capture_output=True, text=True, timeout=timeout, check=False
+        )
+    except FileNotFoundError as exc:
+        raise MediaToolError("ffmpeg is not installed on this worker") from exc
+    except subprocess.TimeoutExpired as exc:
+        raise MediaToolError(f"ffmpeg timed out after {timeout:.0f}s") from exc
+    if result.returncode != 0:
+        detail = (result.stderr.strip().splitlines() or ["unknown error"])[-1]
+        raise MediaToolError(
+            f"ffmpeg could not measure the loudness: {detail.replace(str(src), 'the file')}"
+        )
+    return parse_rms_series(result.stdout)
