@@ -23,7 +23,7 @@ const WORD_CLASS =
   "cursor-pointer rounded-sm px-px hover:bg-accent focus-visible:ring-ring focus-visible:ring-2 focus-visible:outline-none " +
   "data-[low=true]:underline data-[low=true]:decoration-dotted data-[low=true]:decoration-muted-foreground " +
   "data-[match=true]:bg-yellow-200 data-[match=true]:text-black data-[current=true]:ring-2 data-[current=true]:ring-yellow-600 " +
-  "data-[active=true]:bg-primary data-[active=true]:text-primary-foreground";
+  "data-[candidate=true]:bg-sky-200 data-[candidate=true]:text-black data-[active=true]:bg-primary data-[active=true]:text-primary-foreground";
 
 /**
  * Words are plain buttons with no per-word handlers or hooks. Clicks are handled by one
@@ -83,7 +83,20 @@ function setAttr(el: HTMLElement | undefined, name: string, on: boolean) {
   else el.removeAttribute(name);
 }
 
-export function TranscriptView({ transcript, videoRef }: { transcript: Transcript; videoRef: VideoRef }) {
+export interface HighlightRange {
+  start: number;
+  end: number;
+}
+
+export function TranscriptView({
+  transcript,
+  videoRef,
+  highlight = null,
+}: {
+  transcript: Transcript;
+  videoRef: VideoRef;
+  highlight?: HighlightRange | null;
+}) {
   const prepared = useMemo(() => prepareTranscript(transcript), [transcript]);
   const containerRef = useRef<HTMLDivElement>(null);
   const wordEls = useRef<HTMLElement[]>([]);
@@ -194,6 +207,22 @@ export function TranscriptView({ transcript, videoRef }: { transcript: Transcrip
     els.forEach((el) => el?.setAttribute("data-current", "true"));
     return () => els.forEach((el) => el?.removeAttribute("data-current"));
   }, [matches, currentIdx, prepared]);
+
+  // The words of the candidate being played are marked like search matches (data attribute).
+  useEffect(() => {
+    if (!highlight) return;
+    const marked: HTMLElement[] = [];
+    for (let i = 0; i < prepared.words.length; i++) {
+      if (prepared.starts[i] >= highlight.start - 0.01 && prepared.ends[i] <= highlight.end + 0.01) {
+        const el = wordEls.current[i];
+        if (el) {
+          el.setAttribute("data-candidate", "true");
+          marked.push(el);
+        }
+      }
+    }
+    return () => marked.forEach((el) => el.removeAttribute("data-candidate"));
+  }, [highlight, prepared]);
 
   const seek = useCallback(
     (time: number, play: boolean) => {
@@ -335,10 +364,12 @@ export function TranscriptPanel({
   sourceId,
   stage,
   videoRef,
+  highlight = null,
 }: {
   sourceId: string;
   stage: StageRun | undefined;
   videoRef: VideoRef;
+  highlight?: HighlightRange | null;
 }) {
   const done = stage?.status === "done";
   const query = useQuery({
@@ -375,7 +406,7 @@ export function TranscriptPanel({
       </div>
     );
   } else {
-    body = <TranscriptView transcript={query.data} videoRef={videoRef} />;
+    body = <TranscriptView transcript={query.data} videoRef={videoRef} highlight={highlight} />;
   }
 
   return (

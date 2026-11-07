@@ -6,6 +6,8 @@ import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 
+import { CandidatesSection } from "@/components/candidates/candidates-section";
+import type { PlayRange } from "@/components/candidates/use-play-range";
 import { StageList } from "@/components/source/stage-list";
 import { TranscriptPanel } from "@/components/source/transcript-viewer";
 import { PERMISSION_LABELS, StatusBadge } from "@/components/videos/status-badge";
@@ -44,6 +46,7 @@ export function SourceView({ id }: { id: string }) {
   const [retrying, setRetrying] = useState<string | null>(null);
   const [pendingLanguage, setPendingLanguage] = useState<SourceLanguage | null>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
+  const [playingRange, setPlayingRange] = useState<PlayRange | null>(null);
 
   const query = useQuery({
     queryKey: sourceKeys.detail(id),
@@ -192,9 +195,18 @@ export function SourceView({ id }: { id: string }) {
             sourceId={s.id}
             stage={s.stages.find((st) => st.stage === "transcribe")}
             videoRef={videoRef}
+            highlight={playingRange}
           />
         </div>
       )}
+
+      <CandidatesSection
+        sourceId={s.id}
+        stages={s.stages}
+        videoRef={videoRef}
+        hasVideo={hasVideo}
+        onPlayingChange={setPlayingRange}
+      />
 
       <Card>
         <CardHeader>
