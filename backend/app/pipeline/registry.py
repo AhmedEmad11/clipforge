@@ -20,7 +20,11 @@ if TYPE_CHECKING:
 StageFunc = Callable[["StageContext"], dict[str, Any]]
 
 # First stage per source origin.
-ENTRY_STAGES: dict[str, str] = {SourceOrigin.URL: "download", SourceOrigin.UPLOAD: "probe"}
+ENTRY_STAGES: dict[str, str] = {
+    SourceOrigin.URL: "download",
+    SourceOrigin.UPLOAD: "probe",
+    SourceOrigin.INBOX: "probe",
+}
 
 
 @dataclass(frozen=True)
@@ -86,7 +90,7 @@ class StageRegistry:
     def order_index(self, name: str) -> int:
         """Global display order: URL pipeline first, then any stage only uploads use."""
         merged: list[str] = []
-        for origin in (SourceOrigin.URL, SourceOrigin.UPLOAD):
+        for origin in (SourceOrigin.URL, SourceOrigin.UPLOAD, SourceOrigin.INBOX):
             for name_ in self.stages_for(origin):
                 if name_ not in merged:
                     merged.append(name_)

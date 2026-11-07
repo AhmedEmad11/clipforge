@@ -15,6 +15,7 @@ def test_real_registry_order() -> None:
     registry = build_registry(Settings())
     assert registry.stages_for("url") == ["download", "probe"]
     assert registry.stages_for("upload") == ["probe"]
+    assert registry.stages_for("inbox") == ["probe"]
     assert registry.order_index("download") < registry.order_index("probe")
     assert registry.get("probe").next == ()
     assert registry.get("download").queue == "default"

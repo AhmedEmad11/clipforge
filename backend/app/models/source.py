@@ -15,7 +15,7 @@ if TYPE_CHECKING:
 class Source(TimestampMixin, Base):
     __tablename__ = "sources"
     __table_args__ = (
-        CheckConstraint("origin IN ('upload', 'url')", name="ck_sources_origin"),
+        CheckConstraint("origin IN ('upload', 'url', 'inbox')", name="ck_sources_origin"),
         CheckConstraint(
             "permission_type IN ('own_content', 'campaign_or_creator_permission', 'other')",
             name="ck_sources_permission_type",

@@ -6,6 +6,7 @@ from enum import StrEnum
 class SourceOrigin(StrEnum):
     UPLOAD = "upload"
     URL = "url"
+    INBOX = "inbox"
 
 
 class PermissionType(StrEnum):
