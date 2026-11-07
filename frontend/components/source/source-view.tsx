@@ -1,0 +1,189 @@
+"use client";
+
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import { toast } from "sonner";
+
+import { StageList } from "@/components/source/stage-list";
+import { PERMISSION_LABELS, StatusBadge } from "@/components/videos/status-badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Dialog } from "@/components/ui/dialog";
+import { ApiError, describeApiError } from "@/lib/api/errors";
+import {
+  deleteSource,
+  fetchSource,
+  hasActiveStage,
+  retryStage,
+  sourceKeys,
+  sourceName,
+  type SourceDetail,
+} from "@/lib/api/sources";
+import { formatBytes, formatDateTime, formatDuration, formatResolution } from "@/lib/format";
+
+function Meta({ label, value }: { label: string; value: React.ReactNode }) {
+  return (
+    <div>
+      <dt className="text-muted-foreground text-xs">{label}</dt>
+      <dd className="text-sm">{value || "—"}</dd>
+    </div>
+  );
+}
+
+export function SourceView({ id }: { id: string }) {
+  const router = useRouter();
+  const queryClient = useQueryClient();
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [retrying, setRetrying] = useState<string | null>(null);
+
+  const query = useQuery({
+    queryKey: sourceKeys.detail(id),
+    queryFn: () => fetchSource(id),
+    refetchInterval: (q) => {
+      if (q.state.error) return false;
+      const d = q.state.data;
+      return d && hasActiveStage(d.stages) ? 1500 : false;
+    },
+  });
+
+  const retry = useMutation({
+    mutationFn: (stage: string) => {
+      setRetrying(stage);
+      return retryStage(id, stage);
+    },
+    onSuccess: (data) => {
+      queryClient.setQueryData(sourceKeys.detail(id), data);
+      queryClient.invalidateQueries({ queryKey: sourceKeys.list() });
+      toast.success("Stage queued for retry.");
+    },
+    onError: (err) => toast.error(describeApiError("Retry", err)),
+    onSettled: () => setRetrying(null),
+  });
+
+  const remove = useMutation({
+    mutationFn: () => deleteSource(id),
+    onSuccess: () => {
+      const name = query.data ? sourceName(query.data) : "Video";
+      queryClient.removeQueries({ queryKey: sourceKeys.detail(id) });
+      queryClient.invalidateQueries({ queryKey: sourceKeys.list() });
+      setConfirmDelete(false);
+      toast.success(`Deleted ${name} and all its files.`);
+      router.push("/videos");
+    },
+    onError: (err) => toast.error(describeApiError("Delete", err)),
+  });
+
+  if (query.isPending) return <p className="text-muted-foreground text-sm">Loading...</p>;
+
+  if (query.isError) {
+    const notFound = query.error instanceof ApiError && query.error.status === 404;
+    return (
+      <div className="mx-auto max-w-2xl space-y-4">
+        <h1 className="text-2xl font-semibold tracking-tight">{notFound ? "Video not found" : "Video"}</h1>
+        <p role="alert" className={notFound ? "text-sm" : "text-destructive text-sm"}>
+          {notFound
+            ? "This video does not exist. It may have been deleted."
+            : describeApiError("Loading the video", query.error)}
+        </p>
+        <Button variant="outline" onClick={() => router.push("/videos")}>
+          Back to videos
+        </Button>
+      </div>
+    );
+  }
+
+  const s: SourceDetail = query.data;
+  const name = sourceName(s);
+
+  return (
+    <div className="mx-auto max-w-3xl space-y-6">
+      <div className="space-y-2">
+        <Link href="/videos" className="text-muted-foreground text-sm hover:underline">
+          ← Videos
+        </Link>
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0 space-y-2">
+            <h1 className="text-2xl font-semibold tracking-tight break-words">{name}</h1>
+            <div className="flex flex-wrap items-center gap-2 text-sm">
+              <StatusBadge status={s.status} />
+              <span className="text-muted-foreground">
+                {s.origin === "upload" ? "Uploaded file" : "From URL"}
+              </span>
+            </div>
+          </div>
+          <Button variant="destructive" onClick={() => setConfirmDelete(true)}>
+            Delete
+          </Button>
+        </div>
+        {s.origin === "url" && s.url && (
+          <p className="text-muted-foreground text-sm break-all">Source URL: {s.url}</p>
+        )}
+        <p className="text-sm">
+          <strong>{PERMISSION_LABELS[s.permission_type]}:</strong> {s.permission_note}
+        </p>
+        {s.error && s.stages.every((st) => st.status !== "failed") && (
+          <p role="alert" className="text-destructive text-sm">
+            {s.error}
+          </p>
+        )}
+      </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Details</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <dl className="grid grid-cols-2 gap-4 sm:grid-cols-3">
+            <Meta label="Duration" value={formatDuration(s.duration_s)} />
+            <Meta label="Resolution" value={formatResolution(s.width, s.height)} />
+            <Meta label="Frame rate" value={s.fps ? `${Number(s.fps.toFixed(2))} fps` : null} />
+            <Meta label="Video codec" value={s.video_codec} />
+            <Meta label="Audio codec" value={s.audio_codec} />
+            <Meta label="File size" value={formatBytes(s.size_bytes)} />
+            <Meta label="Disk usage" value={formatBytes(s.disk_usage_bytes)} />
+            <Meta label="Added" value={formatDateTime(s.created_at)} />
+          </dl>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Pipeline</CardTitle>
+          <CardDescription>
+            {hasActiveStage(s.stages)
+              ? "Refreshing automatically."
+              : "Retry a stage if it failed or looks stuck."}
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          {s.status === "uploading" && s.stages.length === 0 && (
+            <p className="text-muted-foreground text-sm">
+              The upload has not finished. If you closed the browser during the upload, delete this video and
+              add it again.
+            </p>
+          )}
+          <StageList stages={s.stages} onRetry={(stage) => retry.mutate(stage)} retrying={retrying} />
+        </CardContent>
+      </Card>
+
+      <Dialog
+        open={confirmDelete}
+        onOpenChange={setConfirmDelete}
+        dismissible={!remove.isPending}
+        title="Delete this video?"
+        description={`"${name}" and all of its files (original, derived media, clips) will be permanently removed. This cannot be undone.`}
+      >
+        <div className="flex justify-end gap-2">
+          <Button variant="outline" onClick={() => setConfirmDelete(false)} disabled={remove.isPending}>
+            Cancel
+          </Button>
+          <Button variant="destructive" onClick={() => remove.mutate()} disabled={remove.isPending}>
+            {remove.isPending ? "Deleting..." : "Delete video and files"}
+          </Button>
+        </div>
+      </Dialog>
+    </div>
+  );
+}
