@@ -2,12 +2,13 @@
 
 | Field | Value |
 |---|---|
-| Version | 0.4 |
+| Version | 0.6 |
 | Owner | Ahmed Emad Mahfouz |
 | Status | Approved scope (2026-11-07) |
 | Related docs | `PLAN.md`, `AGENTS.md` |
 
 **Changelog**
+- 0.6 (2026-11-07): Source language is chosen, not detected. Arabic and English are supported (§2.4). FR-TRN-06 rewritten: the language is picked per source and passed to Whisper, with no auto-detect and no English-only check (`require_english` and `language_reject_probability` removed, `default_language` added). New FR-SRC-10 (inbox `ar/` and `en/` language folders) and FR-TRN-07 (change the language and re-transcribe). Arabic RTL captions moved from "later" to FR-RND-12. Accepted Arabic accuracy trade-off with `large-v3-turbo` (§9).
 - 0.5 (2026-11-07): Phase 2 backend. FR-TRN-06 rejects confidently non-English audio (setting `require_english`, default on). Transcription runs on the `gpu` queue, `condition_on_previous_text` is off, and Ollama is asked to unload its models before Whisper loads on CUDA (FR-HLT-13). Models cache in `~/ClipForge/models` (ADR 0006).
 - 0.4 (2026-11-07): Added the inbox folder (FR-SRC-07..09) and the output folder for kept clips (FR-REV-09). Media storage moves to a host folder so inbox files are moved, not copied.
 - 0.3 (2026-11-07): Default Whisper model changed to `large-v3-turbo` (smaller download, faster, less VRAM). GPU worker uses CUDA libraries from pip on the shared Python image (ADR 0003). `.wslconfig` memory increase confirmed.
@@ -78,7 +79,7 @@ ClipForge is a standalone system:
 - No paid API keys are required anywhere.
 
 ### 2.4 Assumptions
-- Source language is English.
+- Source language is Arabic or English, chosen per source (inbox language folder or form); default English.
 - Default clip length is 20–60 seconds.
 
 ---
@@ -120,6 +121,7 @@ Priority: **M** = must (MVP), **S** = should (MVP if time allows), **C** = could
 | FR-SRC-07 | **Inbox folder.** The app watches a host folder (default `~/ClipForge/inbox`) and imports supported video files dropped into it once they stop changing (size and modification time stable). Partial, hidden and Windows `Zone.Identifier` files are ignored. Upload and URL remain available. | M |
 | FR-SRC-08 | **Inbox permission by subfolder.** `inbox/own/` → `own_content` (note: "Own content (inbox/own)"); `inbox/campaign/<name>/` → `campaign_or_creator_permission` with note `<name>`; `inbox/other/<note>/` → `other` with note `<note>`. Files anywhere else in the inbox are **not** imported automatically: the app lists them as "Needs permission" and imports one when the owner sets its permission type and note (FR-SRC-03 still applies: no source exists without both). | M |
 | FR-SRC-09 | An imported inbox file is **moved** (not copied) into app storage, so the inbox empties itself. Deleting the source deletes the file. Unsupported files stay in the inbox and are listed with the reason. | M |
+| FR-SRC-10 | **Inbox language folder.** An optional `ar/` or `en/` folder (case-insensitive) directly after the permission folder sets the source language: `inbox/own/ar/x.mp4`, `inbox/campaign/<name>/ar/x.mp4`, `inbox/other/<note>/en/x.mp4`. Without one, the language is the default (English). Other nested folders are ignored as before. A manually imported file takes its language from the import form. The inbox `README.txt` explains this. | M |
 
 ### 4.2 Transcription (FR-TRN)
 
@@ -130,7 +132,8 @@ Priority: **M** = must (MVP), **S** = should (MVP if time allows), **C** = could
 | FR-TRN-03 | Voice activity detection (VAD) filtering is on by default to reduce hallucinated text during silence. | M |
 | FR-TRN-04 | The transcript is stored as segments and words (start, end, text, confidence) and shown in the UI, synced to the video player: clicking a word seeks the video. | M |
 | FR-TRN-05 | Speaker diarization (pyannote) is optional and gated behind a config flag and a Hugging Face token. | S |
-| FR-TRN-06 | The detected language is stored. English is required. | M |
+| FR-TRN-06 | **Language is chosen per source, never auto-detected.** Supported: Arabic (`ar`) and English (`en`). The language is set when the source is created (upload form, URL form, inbox folder per FR-SRC-10, or the inbox manual-import form) and defaults to English (setting `default_language`, env `CLIPFORGE_DEFAULT_LANGUAGE`). The stored language is passed to Whisper. Whisper's own detected language and probability are kept only in the transcribe stage output for debugging and never overwrite the chosen language. There is no English-only check. | M |
+| FR-TRN-07 | The owner can change a source's language on the video page. If transcription has already run (done or failed), the change asks for confirmation and re-runs the Transcribe stage, replacing the transcript. If transcription has not started, the language is only saved. The change is refused with a clear message while a stage is running. | M |
 
 ### 4.3 Highlight detection (FR-HLT)
 
@@ -165,6 +168,7 @@ Priority: **M** = must (MVP), **S** = should (MVP if time allows), **C** = could
 | FR-RND-09 | Re-cutting a clip creates a new **version**. Earlier versions are kept until the owner deletes them. | M |
 | FR-RND-10 | A thumbnail or cover image is generated from a selectable frame. | S |
 | FR-RND-11 | Caption fonts are bundled with the app and open-licensed (OFL). System fonts are not used. | M |
+| FR-RND-12 | **Arabic captions.** Clips from Arabic sources get Arabic burned-in captions: right-to-left text with correct letter shaping, rendered with a bundled OFL Arabic-capable font (FR-RND-11). The caption presets (FR-RND-05) must work for both scripts, and English words inside Arabic text keep their reading order. Not built until Phase 4. | M |
 
 ### 4.5 Review (FR-REV)
 
@@ -278,7 +282,6 @@ All tables have `created_at` and `updated_at`. Times are stored in UTC.
 - Duplicate-post warning.
 - YouTube Data API view fetching.
 - Official API publishing with an approval gate.
-- Arabic and RTL captions.
 
 ---
 
@@ -297,6 +300,10 @@ All tables have `created_at` and `updated_at`. Times are stored in UTC.
 | Clip defaults | 20–60 s, 15 picks, auto-crop with fit-blur fallback | 2026-11-07 |
 | Fonts | Bundled, open-licensed (OFL) | 2026-11-07 |
 | Tooling | git, `docs/` folder, pnpm, uv | 2026-11-07 |
+| Languages | Arabic and English only; chosen per source, never auto-detected (FR-TRN-06) | 2026-11-07 |
+| Language source | From the inbox `ar/` or `en/` folder (FR-SRC-10) or the form; default English; changeable later with re-transcription (FR-TRN-07) | 2026-11-07 |
+| Whisper model for Arabic | Keep `large-v3-turbo` for now. The owner accepted lower Arabic accuracy to avoid the 3.1 GB `large-v3` download; revisit later | 2026-11-07 |
+| Arabic captions | Arabic sources get Arabic RTL captions with an Arabic font (FR-RND-12) | 2026-11-07 |
 | Folders | Inbox with permission subfolders, move on import, output folder for kept clips; upload and URL kept | 2026-11-07 |
 
 **Still open:** none.

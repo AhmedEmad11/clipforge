@@ -13,13 +13,13 @@ Phase 2 (FR-TRN-01..06) runs faster-whisper on the 12 GB GPU that Gemma also use
 
 ## Decision
 - `faster-whisper`, `nvidia-cublas-cu12` (12.4-12.5) and `nvidia-cudnn-cu12` (9.1-9.5) are in `[project.optional-dependencies] gpu`. Older cuBLAS/cuDNN builds are pinned on purpose: they are about 0.5 GB smaller than the latest and work with CTranslate2 4.x. `faster_whisper` is imported lazily inside the adapter.
-- `condition_on_previous_text=False`, VAD on, language auto-detected, beam size 5.
+- `condition_on_previous_text=False`, VAD on, beam size 5. The language is not detected: it is the per-source language chosen by the owner (`ar` or `en`, setting `default_language`, FR-TRN-06) and is passed to Whisper. Whisper's reported language and probability are stored in `StageRun.output_ref` for debugging only; they never overwrite `Source.language`.
 - Device `auto` = CUDA if `ctranslate2.get_cuda_device_count() > 0`, else CPU with `small`. The model and device that ran are stored in `StageRun.output_ref` and `Source.transcript_model`.
 - The engine is created per job. RQ forks a work-horse per job, so VRAM is released when the job ends.
 - Before loading on CUDA the stage asks Ollama to unload its models (best effort, never fails the stage).
 - The adapter reads the `extract_audio` WAV (16 kHz mono s16le) with the stdlib `wave` module and passes a float32 array to Whisper, so faster-whisper never decodes through PyAV. faster-whisper 1.2.1 calls `av.open(..., metadata_errors=...)`, which PyAV 16+ removed (the lock has 19.0.2); this was found on the first real GPU run on 2026-11-07.
 - Models cache in `{models_dir}/whisper` (`~/ClipForge/models` on the host, inside the single `/data` bind mount).
-- Non-English audio detected with probability >= 0.6 fails the stage without retry unless `require_english` is off.
+- There is no English-only check. `large-v3-turbo` is kept for Arabic even though `large-v3` is more accurate for it; the owner accepted lower Arabic accuracy to avoid the 3.1 GB download and will revisit it (SRS §9). Auto-detect was dropped because it said `en` (0.85) for an Arabic gameplay clip and Whisper then produced English text.
 
 ## Consequences
 - Transcription needs the worker-gpu service running (it is part of `make up`). Without a GPU the same service runs on CPU.
