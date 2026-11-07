@@ -27,13 +27,13 @@ x-backend-deps: &backend-deps
 
 services:
   postgres:
-    image: postgres:16-alpine
+    image: postgres:18-alpine
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-clipforge}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-clipforge}
       POSTGRES_DB: ${POSTGRES_DB:-clipforge}
     volumes:
-      - pgdata:/var/lib/postgresql/data
+      - pgdata:/var/lib/postgresql
     ports:
       - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
     healthcheck:
@@ -44,7 +44,7 @@ services:
     restart: unless-stopped
 
   redis:
-    image: redis:7-alpine
+    image: redis:8.8-alpine
     volumes:
       - redisdata:/data
     ports:
