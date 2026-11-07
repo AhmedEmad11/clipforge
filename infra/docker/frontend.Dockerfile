@@ -6,7 +6,9 @@ WORKDIR /app
 
 FROM base AS deps
 COPY frontend/package.json frontend/pnpm-lock.yaml frontend/pnpm-workspace.yaml ./
-RUN --mount=type=cache,target=/root/.local/share/pnpm/store pnpm install --frozen-lockfile
+# The cache mount is a different filesystem from /app, so pnpm would silently put its store on
+# /app's disk instead (and re-download every package each build). Point it at the mount explicitly.
+RUN --mount=type=cache,id=clipforge-pnpm-store,target=/pnpm/store pnpm install --frozen-lockfile --store-dir /pnpm/store
 
 FROM base AS build
 ARG NEXT_PUBLIC_API_URL=http://localhost:8000
