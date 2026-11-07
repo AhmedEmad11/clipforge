@@ -2,12 +2,13 @@
 
 | Field | Value |
 |---|---|
-| Version | 0.3 |
+| Version | 0.4 |
 | Owner | Ahmed Emad Mahfouz |
 | Status | Approved scope (2026-11-07) |
 | Related docs | `PLAN.md`, `AGENTS.md` |
 
 **Changelog**
+- 0.4 (2026-11-07): Added the inbox folder (FR-SRC-07..09) and the output folder for kept clips (FR-REV-09). Media storage moves to a host folder so inbox files are moved, not copied.
 - 0.3 (2026-11-07): Default Whisper model changed to `large-v3-turbo` (smaller download, faster, less VRAM). GPU worker uses CUDA libraries from pip on the shared Python image (ADR 0003). `.wslconfig` memory increase confirmed.
 - 0.2 (2026-11-07): Scope reduced. Campaigns, earnings, analytics, post metadata, social accounts and login removed. Added local Gemma highlight detection plus manual Claude import, automatic rendering before review, and a video/clip log with manual post links. Open questions replaced by resolved decisions (§9).
 - 0.1: Initial draft.
@@ -59,7 +60,7 @@ ClipForge is a standalone system:
 - **Backend:** Python 3.12 + FastAPI (REST API).
 - **Workers:** a Redis-backed job queue running the media pipeline (ffmpeg, faster-whisper, MediaPipe, LLM calls).
 - **Database:** PostgreSQL.
-- **Media storage:** a local filesystem volume, behind a storage interface so S3-compatible storage can be added later.
+- **Media storage:** a host folder (default `~/ClipForge/media`, next to `inbox/` and `output/`), behind a storage interface so S3-compatible storage can be added later.
 - **Frontend:** Next.js (App Router, TypeScript) with Tailwind + shadcn/ui.
 - **LLM:** a provider interface in `adapters/llm/`. The default provider is local **Ollama** running on the host (not containerized) with model `gemma4:12b`. Containers reach it at a configurable URL (default `http://host.docker.internal:11434`). A manual "Ask Claude" path covers better-quality picks without any API (§4.4).
 
@@ -115,6 +116,9 @@ Priority: **M** = must (MVP), **S** = should (MVP if time allows), **C** = could
 | FR-SRC-04 | The system probes each source and stores duration, resolution, fps, codecs and file size. | M |
 | FR-SRC-05 | The source page shows each pipeline stage's status (queued, running, done, failed) with error details and a **Retry stage** action. | M |
 | FR-SRC-06 | The owner can delete a source along with all its derived files. A confirmation is required. | M |
+| FR-SRC-07 | **Inbox folder.** The app watches a host folder (default `~/ClipForge/inbox`) and imports supported video files dropped into it once they stop changing (size and modification time stable). Partial, hidden and Windows `Zone.Identifier` files are ignored. Upload and URL remain available. | M |
+| FR-SRC-08 | **Inbox permission by subfolder.** `inbox/own/` → `own_content` (note: "Own content (inbox/own)"); `inbox/campaign/<name>/` → `campaign_or_creator_permission` with note `<name>`; `inbox/other/<note>/` → `other` with note `<note>`. Files anywhere else in the inbox are **not** imported automatically: the app lists them as "Needs permission" and imports one when the owner sets its permission type and note (FR-SRC-03 still applies: no source exists without both). | M |
+| FR-SRC-09 | An imported inbox file is **moved** (not copied) into app storage, so the inbox empties itself. Deleting the source deletes the file. Unsupported files stay in the inbox and are listed with the reason. | M |
 
 ### 4.2 Transcription (FR-TRN)
 
@@ -175,6 +179,7 @@ Review happens after rendering. Statuses: `to_review`, `kept`, `rejected`, `post
 | FR-REV-06 | Keyboard shortcuts cover keep, reject, next and previous. | S |
 | FR-REV-07 | The owner can create a clip manually by selecting a range in the transcript (`origin = manual`). | S |
 | FR-REV-08 | The owner can download a single clip MP4 or a batch ZIP of MP4s. | M |
+| FR-REV-09 | **Output folder.** When the owner keeps a clip, its MP4 is copied to a host folder (default `~/ClipForge/output/<video name>/`). Rejected clips never land there. Re-cutting a kept clip replaces its file there. | M |
 
 ### 4.6 Log (FR-LOG)
 
@@ -291,5 +296,6 @@ All tables have `created_at` and `updated_at`. Times are stored in UTC.
 | Clip defaults | 20–60 s, 15 picks, auto-crop with fit-blur fallback | 2026-11-07 |
 | Fonts | Bundled, open-licensed (OFL) | 2026-11-07 |
 | Tooling | git, `docs/` folder, pnpm, uv | 2026-11-07 |
+| Folders | Inbox with permission subfolders, move on import, output folder for kept clips; upload and URL kept | 2026-11-07 |
 
 **Still open:** none.

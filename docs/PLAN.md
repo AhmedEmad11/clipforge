@@ -34,6 +34,7 @@ Personal tool that turns long-form videos into short vertical clips ready for re
 - Probe stage with ffprobe (FR-SRC-04).
 - **Pipeline framework:** `StageRun` table, stage registry, idempotent stage runner, retries and timeouts, retry-stage endpoint, status UI (FR-SRC-05, NFR-R1/R2).
 - Delete source and its files with confirmation (FR-SRC-06).
+- Inbox folder with permission subfolders, move on import, "Needs permission" list (FR-SRC-07..09). Media storage on a host folder.
 
 **Exit criteria:** the owner can add a 1-hour file or URL with a permission note, see it probed, retry a failed stage, and delete it cleanly.
 
@@ -92,7 +93,7 @@ Build in this order, with a test clip after each step:
 - Review queue with filters by source and status, sort by score (FR-REV-01).
 - Player with Keep/Reject and optional reason (FR-REV-02).
 - Trim by word or 0.1 s, edit hook and caption text, change layout/style, Re-cut to a new version (FR-REV-03/04).
-- Downloads: single MP4 and batch ZIP (FR-REV-08).
+- Downloads: single MP4 and batch ZIP (FR-REV-08). Kept clips copied to the output folder (FR-REV-09).
 - Log page: videos and clips, status, notes, post links with platform/URL/date, auto `posted` status (FR-LOG-01 to 05).
 - Should-haves: hook alternatives via Gemma (FR-REV-05), keyboard shortcuts (FR-REV-06), manual clip from transcript selection (FR-REV-07).
 
