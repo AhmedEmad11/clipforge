@@ -233,17 +233,20 @@ NEUTRAL_FEATURE = 0.5  # used when no signal is available
 
 
 def loudness_score(series: Sequence[float], start_s: float, end_s: float) -> float:
-    """Percentile (0..1) of the span's loudest second within the source's per-second series.
-    Second i covers [i, i+1). An empty series or a span outside it scores neutral."""
+    """Percentile (0..1), within the source's per-second series, of the span's 75th-percentile
+    second. Using the span's single loudest second saturates near 1.0 (every 20-60 s span has a
+    loud second), so a typical-loud second rewards spans that stay energetic. Second i covers
+    [i, i+1). An empty series or a span outside it scores neutral."""
     if not series or end_s <= start_s:
         return NEUTRAL_FEATURE
     first = max(0, int(start_s))
     last = min(len(series), int(end_s) + (0 if end_s == int(end_s) else 1))
     if last <= first:
         return NEUTRAL_FEATURE
-    peak = max(series[first:last])
+    span = sorted(series[first:last])
+    level = span[min(len(span) - 1, (3 * len(span)) // 4)]
     ordered = sorted(series)
-    return bisect_right(ordered, peak) / len(ordered)
+    return bisect_right(ordered, level) / len(ordered)
 
 
 def median_speech_rate(segments: Sequence[Segment]) -> float:

@@ -156,11 +156,19 @@ def test_fr_hlt_02_empty_transcript() -> None:
 
 def test_fr_hlt_04_loudness_percentile() -> None:
     series = [float(v) for v in range(-60, -40)]  # 20 s, rising
-    assert hl.loudness_score(series, 15, 20) == 1.0  # holds the loudest second
+    assert hl.loudness_score(series, 15, 20) == pytest.approx(19 / 20)  # 75th pct = second 18
     assert hl.loudness_score(series, 0, 3) == pytest.approx(3 / 20)
     assert hl.loudness_score([], 0, 10) == 0.5
     assert hl.loudness_score(series, 100, 120) == 0.5  # outside the series
     assert hl.loudness_score(series, 5.5, 5.9) == pytest.approx(6 / 20)  # inside second 5
+
+
+def test_fr_hlt_04_loudness_ignores_a_single_spike() -> None:
+    # A quiet span with one very loud second must not score like a span that stays loud.
+    series = [-40.0] * 30 + [-10.0] + [-40.0] * 29 + [-20.0] * 30
+    spiky = hl.loudness_score(series, 0, 40)
+    sustained = hl.loudness_score(series, 60, 90)
+    assert spiky < 0.7 < sustained
 
 
 def test_fr_hlt_04_speech_rate() -> None:
