@@ -44,5 +44,5 @@ test-slow:
 	cd backend && uv run pytest -m "slow or not slow"
 
 api-types:
-	curl -fsS http://localhost:8000/openapi.json -o frontend/openapi.json
+	cd backend && uv run python scripts/dump_openapi.py ../frontend/openapi.json
 	pnpm -C frontend gen:api

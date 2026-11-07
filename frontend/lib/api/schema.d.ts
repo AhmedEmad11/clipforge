@@ -11,8 +11,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Health of the API and its dependencies */
-        get: operations["getHealth"];
+        /** Health */
+        get: operations["health_api_health_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -30,8 +30,8 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Enqueue a no-op ping job */
-        post: operations["enqueuePing"];
+        /** Enqueue Ping */
+        post: operations["enqueue_ping_api_jobs_ping_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -45,10 +45,115 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get job status */
-        get: operations["getJob"];
+        /** Job Status */
+        get: operations["job_status_api_jobs__job_id__get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sources/uploads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create Upload */
+        post: operations["create_upload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sources/{source_id}/upload": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Upload State */
+        get: operations["get_upload_state"];
+        /** Upload Chunk */
+        put: operations["upload_chunk"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sources/{source_id}/upload/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Complete Upload */
+        post: operations["complete_upload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Sources */
+        get: operations["list_sources"];
+        put?: never;
+        /** Create Url Source */
+        post: operations["create_url_source"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sources/{source_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Source */
+        get: operations["get_source"];
+        put?: never;
+        post?: never;
+        /** Delete Source */
+        delete: operations["delete_source"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sources/{source_id}/stages/{stage}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Retry Stage */
+        post: operations["retry_stage"];
         delete?: never;
         options?: never;
         head?: never;
@@ -59,34 +164,264 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** CheckResult */
         CheckResult: {
+            /** Ok */
             ok: boolean;
-            detail: string | null;
+            /** Detail */
+            detail?: string | null;
         };
-        HealthChecks: {
-            database: components["schemas"]["CheckResult"];
-            redis: components["schemas"]["CheckResult"];
-            ollama: components["schemas"]["CheckResult"];
+        /** ErrorDetail */
+        ErrorDetail: {
+            /** Detail */
+            detail: string;
         };
+        /** HTTPValidationError */
+        HTTPValidationError: {
+            /** Detail */
+            detail?: components["schemas"]["ValidationError"][];
+        };
+        /** HealthResponse */
         HealthResponse: {
-            /** @enum {string} */
-            status: "ok" | "degraded";
+            /** Status */
+            status: string;
+            /** Version */
             version: string;
-            checks: components["schemas"]["HealthChecks"];
+            /** Checks */
+            checks: {
+                [key: string]: components["schemas"]["CheckResult"];
+            };
         };
-        PingRequest: {
-            payload: string;
-        };
-        PingResponse: {
+        /** JobCreated */
+        JobCreated: {
+            /** Job Id */
             job_id: string;
         };
+        /** JobStatus */
         JobStatus: {
-            id: string;
+            /** Job Id */
+            job_id: string;
+            /** Status */
             status: string;
-            result: {
+            /** Result */
+            result?: {
                 [key: string]: unknown;
             } | null;
+            /** Error */
+            error?: string | null;
+        };
+        /** OffsetConflict */
+        OffsetConflict: {
+            /** Detail */
+            detail: string;
+            /** Received Bytes */
+            received_bytes: number;
+        };
+        /**
+         * PermissionType
+         * @enum {string}
+         */
+        PermissionType: "own_content" | "campaign_or_creator_permission" | "other";
+        /** PingRequest */
+        PingRequest: {
+            /**
+             * Payload
+             * @default ping
+             */
+            payload: string;
+        };
+        /** SourceDetail */
+        SourceDetail: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            origin: components["schemas"]["SourceOrigin"];
+            /** Url */
+            url: string | null;
+            /** Original Filename */
+            original_filename: string | null;
+            status: components["schemas"]["SourceStatus"];
+            permission_type: components["schemas"]["PermissionType"];
+            /** Size Bytes */
+            size_bytes: number | null;
+            /** Duration S */
+            duration_s: number | null;
+            /** Width */
+            width: number | null;
+            /** Height */
+            height: number | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Current Stage
+             * @description The stage that is running, queued or failed; otherwise the last finished one.
+             */
+            current_stage: string | null;
+            current_stage_status: components["schemas"]["StageStatus"] | null;
+            /** Current Stage Progress */
+            current_stage_progress: number | null;
+            /** Error */
             error: string | null;
+            /** Disk Usage Bytes */
+            disk_usage_bytes: number;
+            /** Permission Note */
+            permission_note: string;
+            /** File Path */
+            file_path: string | null;
+            /** Fps */
+            fps: number | null;
+            /** Video Codec */
+            video_codec: string | null;
+            /** Audio Codec */
+            audio_codec: string | null;
+            /** Language */
+            language: string | null;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Stages */
+            stages: components["schemas"]["StageRunOut"][];
+        };
+        /** SourceList */
+        SourceList: {
+            /** Items */
+            items: components["schemas"]["SourceSummary"][];
+        };
+        /**
+         * SourceOrigin
+         * @enum {string}
+         */
+        SourceOrigin: "upload" | "url";
+        /**
+         * SourceStatus
+         * @enum {string}
+         */
+        SourceStatus: "uploading" | "downloading" | "processing" | "ready" | "failed";
+        /** SourceSummary */
+        SourceSummary: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            origin: components["schemas"]["SourceOrigin"];
+            /** Url */
+            url: string | null;
+            /** Original Filename */
+            original_filename: string | null;
+            status: components["schemas"]["SourceStatus"];
+            permission_type: components["schemas"]["PermissionType"];
+            /** Size Bytes */
+            size_bytes: number | null;
+            /** Duration S */
+            duration_s: number | null;
+            /** Width */
+            width: number | null;
+            /** Height */
+            height: number | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Current Stage
+             * @description The stage that is running, queued or failed; otherwise the last finished one.
+             */
+            current_stage: string | null;
+            current_stage_status: components["schemas"]["StageStatus"] | null;
+            /** Current Stage Progress */
+            current_stage_progress: number | null;
+            /** Error */
+            error: string | null;
+            /** Disk Usage Bytes */
+            disk_usage_bytes: number;
+        };
+        /** StageRunOut */
+        StageRunOut: {
+            /** Stage */
+            stage: string;
+            status: components["schemas"]["StageStatus"];
+            /** Attempts */
+            attempts: number;
+            /** Max Attempts */
+            max_attempts: number;
+            /** Progress */
+            progress: number | null;
+            /** Started At */
+            started_at: string | null;
+            /** Finished At */
+            finished_at: string | null;
+            /** Error */
+            error: string | null;
+            /** Output Ref */
+            output_ref: {
+                [key: string]: unknown;
+            } | null;
+        };
+        /**
+         * StageStatus
+         * @enum {string}
+         */
+        StageStatus: "queued" | "running" | "done" | "failed";
+        /** UploadCreate */
+        UploadCreate: {
+            permission_type: components["schemas"]["PermissionType"];
+            /**
+             * Permission Note
+             * @description Short note proving authorization, e.g. a campaign name or link (FR-SRC-03).
+             */
+            permission_note: string;
+            /** Filename */
+            filename: string;
+            /** Size Bytes */
+            size_bytes: number;
+        };
+        /** UploadState */
+        UploadState: {
+            /**
+             * Source Id
+             * Format: uuid
+             */
+            source_id: string;
+            status: components["schemas"]["SourceStatus"];
+            /** Received Bytes */
+            received_bytes: number;
+            /** Total Bytes */
+            total_bytes: number;
+            /** Chunk Bytes */
+            chunk_bytes: number;
+        };
+        /** UrlSourceCreate */
+        UrlSourceCreate: {
+            permission_type: components["schemas"]["PermissionType"];
+            /**
+             * Permission Note
+             * @description Short note proving authorization, e.g. a campaign name or link (FR-SRC-03).
+             */
+            permission_note: string;
+            /** Url */
+            url: string;
+        };
+        /** ValidationError */
+        ValidationError: {
+            /** Location */
+            loc: (string | number)[];
+            /** Message */
+            msg: string;
+            /** Error Type */
+            type: string;
+            /** Input */
+            input?: unknown;
+            /** Context */
+            ctx?: Record<string, never>;
         };
     };
     responses: never;
@@ -97,7 +432,7 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
-    getHealth: {
+    health_api_health_get: {
         parameters: {
             query?: never;
             header?: never;
@@ -106,7 +441,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Health report */
+            /** @description Successful Response */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -117,31 +452,40 @@ export interface operations {
             };
         };
     };
-    enqueuePing: {
+    enqueue_ping_api_jobs_ping_post: {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        requestBody: {
+        requestBody?: {
             content: {
-                "application/json": components["schemas"]["PingRequest"];
+                "application/json": components["schemas"]["PingRequest"] | null;
             };
         };
         responses: {
-            /** @description Job accepted */
-            200: {
+            /** @description Successful Response */
+            202: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PingResponse"];
+                    "application/json": components["schemas"]["JobCreated"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
     };
-    getJob: {
+    job_status_api_jobs__job_id__get: {
         parameters: {
             query?: never;
             header?: never;
@@ -152,13 +496,390 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Job status */
+            /** @description Successful Response */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["JobStatus"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_upload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UploadCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UploadState"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDetail"];
+                };
+            };
+        };
+    };
+    get_upload_state: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                source_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UploadState"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    upload_chunk: {
+        parameters: {
+            query: {
+                /** @description Bytes already sent; must equal received_bytes. */
+                offset: number;
+            };
+            header?: never;
+            path: {
+                source_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/octet-stream": string;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UploadState"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDetail"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OffsetConflict"];
+                };
+            };
+            /** @description Request Entity Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    complete_upload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                source_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SourceDetail"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDetail"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OffsetConflict"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_sources: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SourceList"];
+                };
+            };
+        };
+    };
+    create_url_source: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UrlSourceCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SourceDetail"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDetail"];
+                };
+            };
+        };
+    };
+    get_source: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                source_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SourceDetail"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_source: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                source_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    retry_stage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                source_id: string;
+                stage: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SourceDetail"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDetail"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDetail"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDetail"];
                 };
             };
         };
