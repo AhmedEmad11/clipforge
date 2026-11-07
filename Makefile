@@ -1,0 +1,48 @@
+COMPOSE_FILE := infra/docker-compose.yml
+ENV_ARG := $(if $(wildcard .env),--env-file .env,)
+COMPOSE := docker compose $(ENV_ARG) -f $(COMPOSE_FILE)
+HAS_FRONTEND := $(wildcard frontend/package.json)
+
+.PHONY: up down logs migrate lint fmt test test-slow api-types
+
+up:
+	$(COMPOSE) up -d --build
+
+down:
+	$(COMPOSE) down
+
+logs:
+	$(COMPOSE) logs -f --tail=100
+
+migrate:
+	$(COMPOSE) run --rm api alembic upgrade head
+
+fmt:
+	cd backend && uv run ruff check --fix . && uv run ruff format .
+
+lint:
+	cd backend && uv run ruff check . && uv run ruff format --check . && uv run mypy
+ifneq ($(HAS_FRONTEND),)
+	pnpm -C frontend lint && pnpm -C frontend typecheck
+else
+	@echo "frontend/package.json missing: skipping frontend lint"
+endif
+
+test:
+	cd backend && uv run pytest
+	$(COMPOSE) up -d --wait postgres redis
+	cd backend && CLIPFORGE_TEST_DATABASE_URL=postgresql+psycopg://$${POSTGRES_USER:-clipforge}:$${POSTGRES_PASSWORD:-clipforge}@localhost:$${POSTGRES_PORT:-5432}/$${POSTGRES_DB:-clipforge} \
+		CLIPFORGE_TEST_REDIS_URL=redis://localhost:$${REDIS_PORT:-6379}/0 \
+		uv run pytest -m integration
+ifneq ($(HAS_FRONTEND),)
+	pnpm -C frontend test
+else
+	@echo "frontend/package.json missing: skipping frontend tests"
+endif
+
+test-slow:
+	cd backend && uv run pytest -m "slow or not slow"
+
+api-types:
+	curl -fsS http://localhost:8000/openapi.json -o frontend/openapi.json
+	pnpm -C frontend gen:api

@@ -1,0 +1,118 @@
+name: clipforge
+
+x-backend-env: &backend-env
+  CLIPFORGE_ENV: ${CLIPFORGE_ENV:-dev}
+  CLIPFORGE_LOG_LEVEL: ${CLIPFORGE_LOG_LEVEL:-INFO}
+  CLIPFORGE_DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-clipforge}:${POSTGRES_PASSWORD:-clipforge}@postgres:5432/${POSTGRES_DB:-clipforge}
+  CLIPFORGE_REDIS_URL: redis://redis:6379/0
+  CLIPFORGE_OLLAMA_URL: ${DOCKER_OLLAMA_URL:-http://host.docker.internal:11434}
+  CLIPFORGE_OLLAMA_MODEL: ${CLIPFORGE_OLLAMA_MODEL:-gemma4:12b}
+  CLIPFORGE_MEDIA_DIR: /data/media
+
+x-gpu: &gpu
+  reservations:
+    devices:
+      - driver: nvidia
+        count: all
+        capabilities: [gpu]
+
+x-host-gateway: &host-gateway
+  - "host.docker.internal:host-gateway"
+
+x-backend-deps: &backend-deps
+  postgres:
+    condition: service_healthy
+  redis:
+    condition: service_healthy
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-clipforge}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-clipforge}
+      POSTGRES_DB: ${POSTGRES_DB:-clipforge}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    volumes:
+      - redisdata:/data
+    ports:
+      - "127.0.0.1:${REDIS_PORT:-6379}:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  api:
+    build:
+      context: ../backend
+      dockerfile: ../infra/docker/api.Dockerfile
+    command: >
+      sh -c "alembic upgrade head &&
+             uvicorn app.main:app --host 0.0.0.0 --port 8000"
+    environment: *backend-env
+    extra_hosts: *host-gateway
+    volumes:
+      - media:/data/media
+    ports:
+      - "127.0.0.1:8000:8000"
+    depends_on: *backend-deps
+    restart: unless-stopped
+
+  worker:
+    build:
+      context: ../backend
+      dockerfile: ../infra/docker/worker.Dockerfile
+    command: ["rq", "worker", "default", "--url", "redis://redis:6379/0"]
+    environment: *backend-env
+    extra_hosts: *host-gateway
+    volumes:
+      - media:/data/media
+    depends_on: *backend-deps
+    restart: unless-stopped
+
+  worker-gpu:
+    profiles: [gpu]
+    build:
+      context: ../backend
+      dockerfile: ../infra/docker/worker-gpu.Dockerfile
+    command: ["rq", "worker", "gpu", "--url", "redis://redis:6379/0"]
+    environment: *backend-env
+    extra_hosts: *host-gateway
+    volumes:
+      - media:/data/media
+    deploy:
+      resources: *gpu
+    depends_on: *backend-deps
+    restart: unless-stopped
+
+
+  frontend:
+    build:
+      context: ..
+      dockerfile: infra/docker/frontend.Dockerfile
+      args:
+        NEXT_PUBLIC_API_URL: http://localhost:8000
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      - api
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+  redisdata:
+  media:
