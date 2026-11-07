@@ -1,6 +1,6 @@
 # AGENTS.md — Kickoff for the coding agent
 
-You are the coding agent for **ClipForge**, a personal, single-user tool that turns long-form videos into short vertical clips for paid clipping campaigns. The owner is **Ahmed** (software engineer: Python/Django, FastAPI, Node.js, Next.js).
+You are the coding agent for **ClipForge**, a personal, single-user tool that turns long-form videos into short vertical clips ready for review, and keeps a log of every video, its clips and the links where the owner posted them. The owner is **Ahmed** (software engineer: Python/Django, FastAPI, Node.js, Next.js).
 
 Read this file fully before doing anything. Then read `docs/SRS.md` and `docs/PLAN.md`.
 
@@ -46,7 +46,7 @@ If a request seems to need one of these, stop and explain why to the owner.
 
 ```
 clipforge/
-├── AGENTS.md                # → symlink or copy of docs/AGENTS.md
+├── AGENTS.md                # symlink → docs/AGENTS.md (do not replace)
 ├── docs/
 │   ├── SRS.md
 │   ├── PLAN.md
@@ -56,11 +56,11 @@ clipforge/
 │   ├── app/
 │   │   ├── main.py          # FastAPI app factory
 │   │   ├── config.py        # pydantic-settings
-│   │   ├── api/             # routers (thin): campaigns, sources, candidates, clips, posts, ...
+│   │   ├── api/             # routers (thin): sources, candidates, clips, post links, settings, ...
 │   │   ├── models/          # SQLAlchemy 2.0 models
 │   │   ├── schemas/         # Pydantic request/response models
 │   │   ├── services/        # use-case orchestration, DB access
-│   │   ├── core/            # PURE pipeline logic, no I/O (snapping, scoring, ASS gen, crop path, earnings)
+│   │   ├── core/            # PURE pipeline logic, no I/O (snapping, scoring, merge/dedup, ASS gen, crop path)
 │   │   ├── pipeline/        # stage implementations + stage registry + runner
 │   │   ├── adapters/        # llm/, storage/, transcription/, video/ (ffmpeg wrapper), face/
 │   │   ├── prompts/         # versioned LLM prompt templates + JSON schemas
@@ -88,8 +88,7 @@ clipforge/
 - Python 3.12, FastAPI, SQLAlchemy 2.0 (typed `Mapped[]`), Alembic, Pydantic v2, pydantic-settings.
 - Queue: Redis + RQ (the default; record it in an ADR). Every pipeline stage is an **idempotent** job that writes `StageRun` status.
 - Media: ffmpeg/ffprobe through one wrapper in `adapters/video/`. faster-whisper. MediaPipe for faces.
-- LLM: called only through `adapters/llm/` (provider interface). All LLM output is validated against JSON schemas in `prompts/`.
-- Money is `Decimal` in code and `NUMERIC(12,4)` in the database, always stored with a currency code.
+- LLM: called only through `adapters/llm/` (provider interface). The default provider is local Ollama (`gemma4:12b`, running on the host). Never add a paid-API dependency. The manual Claude import goes through the same JSON schema. All LLM output is validated against JSON schemas in `prompts/`.
 - Times are stored in UTC. Media timestamps are float seconds.
 - Tooling: `ruff` (lint and format), `mypy` (strict for `core/`), `pytest`.
 
@@ -138,8 +137,5 @@ Write an ADR in `docs/decisions/` for any significant choice: queue library, cro
 
 ---
 
-## 9. First session checklist
-1. Confirm you've read `SRS.md` and `PLAN.md`.
-2. Ask the owner the open questions in `SRS.md` §9 that block Phase 0 (at minimum: LLM provider and model, GPU availability).
-3. Propose the Phase 0 task breakdown and wait for approval.
-4. Start Phase 0.
+## 9. Starting a session
+Start each session by reading `docs/PLAN.md` for the current phase. The first-session questions were answered on 2026-11-07 (see `docs/SRS.md` §9).

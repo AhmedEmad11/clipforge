@@ -1,10 +1,10 @@
 # Build Plan — ClipForge
 
-Personal tool that turns long-form videos into short vertical clips for paid clipping campaigns. Requirements live in `SRS.md`. Rules for the coding agent live in `AGENTS.md`.
+Personal tool that turns long-form videos into short vertical clips ready for review, and logs every video and clip with the links where the owner posted them. Requirements live in `SRS.md`. Rules for the coding agent live in `AGENTS.md`.
 
-**Stack:** FastAPI + PostgreSQL + Redis/RQ workers + ffmpeg / faster-whisper / MediaPipe + Next.js (App Router, TypeScript, Tailwind, shadcn/ui), all running locally with Docker Compose.
+**Stack:** FastAPI + PostgreSQL + Redis/RQ workers + ffmpeg / faster-whisper / MediaPipe + Next.js (App Router, TypeScript, Tailwind, shadcn/ui), all running locally with Docker Compose. Highlight detection uses local Ollama (`gemma4:12b`) on the host. A manual Claude import covers harder cases.
 
-**MVP definition:** the owner adds a source and gets scored candidates. He reviews and approves them, renders captioned 9:16 clips with hooks, downloads them with their metadata, posts manually, logs posts and views, and sees estimated earnings per campaign.
+**MVP definition:** the owner adds a source with its permission note and gets auto-rendered, captioned 9:16 clips. He reviews them (keep, reject, re-cut), downloads the kept ones, posts manually, and records the post links in the log.
 
 ---
 
@@ -13,37 +13,37 @@ Personal tool that turns long-form videos into short vertical clips for paid cli
 **Goal:** an empty but production-shaped skeleton that boots with one command.
 
 - Monorepo layout (see `AGENTS.md` §4): `backend/`, `frontend/`, `docs/`, `infra/`.
-- `docker-compose.yml` with services `api`, `worker`, `postgres`, `redis` and `frontend`, plus an optional `worker-gpu` profile.
-- Backend: FastAPI app factory, settings via `pydantic-settings`, SQLAlchemy 2.0 with Alembic, health endpoint, structured logging.
-- Worker: RQ worker image with ffmpeg installed and a sample no-op job.
-- Frontend: Next.js app with shadcn/ui, layout shell, API client generated from the OpenAPI schema (`openapi-typescript`).
-- Local single-user auth: first-run password setup, session cookie (FR-SET-02).
-- CI-like local checks: `make lint test` (ruff, mypy, pytest, eslint, tsc).
-- `.env.example`, README with setup steps for Windows (WSL2) and Linux.
+- `docker-compose.yml` with services `api`, `worker`, `postgres`, `redis`, `frontend`, and a `worker-gpu` profile using the nvidia runtime. Ollama runs on the host. Containers reach it through `host.docker.internal` with `extra_hosts: host-gateway`.
+- Backend: FastAPI app factory, settings via `pydantic-settings`, SQLAlchemy 2.0 with Alembic, structlog logging.
+- Health endpoint reporting db, redis and Ollama reachability.
+- Worker: RQ worker image with ffmpeg installed and a no-op job round trip.
+- Frontend: Next.js App Router with Tailwind, shadcn/ui, TanStack Query and an `openapi-typescript` client generated from the OpenAPI schema.
+- No login. API and frontend bind to localhost (NFR-S2).
+- `Makefile`: up, down, migrate, lint, test, test-slow, api-types.
+- `.env.example`, README for WSL2 and Linux, including `ollama serve` and the `.wslconfig` memory note.
+- ADR 0001: queue choice (Redis + RQ). ADR 0002: LLM strategy (local Gemma + manual Claude import).
 
-**Exit criteria:** `docker compose up` brings everything up, login works, a test job round-trips through the queue, and all checks pass.
+**Exit criteria:** `docker compose up` brings everything up, a test job round-trips through the queue, health shows db/redis/ollama, and `make lint test` passes.
 
 ---
 
-## Phase 1 — Campaigns and sources (≈ 3–4 days)
+## Phase 1 — Sources and pipeline framework (≈ 3–4 days)
 
-- Campaign CRUD (FR-CMP-01/02/04, with totals stubbed at first).
-- Social accounts CRUD (FR-POST-02). It's small, so doing it here unblocks later work.
 - Source creation by chunked upload (FR-SRC-01) and by URL download job (FR-SRC-02), with progress.
-- Source linked to a campaign or to "Own content" (FR-SRC-03).
+- Required `permission_type` and `permission_note` on every source (FR-SRC-03, NFR-C3).
 - Probe stage with ffprobe (FR-SRC-04).
 - **Pipeline framework:** `StageRun` table, stage registry, idempotent stage runner, retries and timeouts, retry-stage endpoint, status UI (FR-SRC-05, NFR-R1/R2).
-- Delete source and its files (FR-SRC-06).
+- Delete source and its files with confirmation (FR-SRC-06).
 
-**Exit criteria:** the owner can add a 1-hour file or URL, see it probed, retry a failed stage, and delete it cleanly.
+**Exit criteria:** the owner can add a 1-hour file or URL with a permission note, see it probed, retry a failed stage, and delete it cleanly.
 
 ---
 
 ## Phase 2 — Transcription (≈ 3 days)
 
 - Audio extraction stage (FR-TRN-01).
-- faster-whisper stage with word timestamps and VAD, model chosen by config or GPU detection (FR-TRN-02/03/06).
-- Store segments and words, and add the transcript viewer synced to the video player: clicking a word seeks the video (FR-TRN-04).
+- faster-whisper stage with word timestamps and VAD. Default `large-v3` on GPU, CPU fallback `small` (FR-TRN-02/03/06).
+- Store segments and words. Transcript viewer synced to the video player: clicking a word seeks the video (FR-TRN-04).
 - Optional diarization behind a flag (FR-TRN-05). Can slip to Phase 6.
 - Tests: timestamp parsing, and a small fixture audio file transcribed end to end (marked slow).
 
@@ -51,84 +51,75 @@ Personal tool that turns long-form videos into short vertical clips for paid cli
 
 ---
 
-## Phase 3 — Highlight detection (≈ 4–5 days)
+## Phase 3 — Highlight detection (≈ 5–6 days)
 
-- LLM provider interface plus the first adapter, configurable (open question 1 in SRS §9).
-- Versioned prompt templates in `backend/app/prompts/` and a JSON schema for candidates (FR-HLT-07/08).
+- LLM provider interface and the Ollama/Gemma adapter with configurable URL and model (FR-HLT-09).
+- Versioned prompt templates in `backend/app/prompts/` and one JSON schema for candidates, shared by Gemma and the Claude import (FR-HLT-07/08).
 - Windowing of the transcript with overlap, then candidate proposal per window (FR-HLT-01).
-- Boundary snapping to sentence or word edges and length enforcement (FR-HLT-02/03).
-- Signal features from the audio: loudness (RMS/LUFS) peaks and speech rate. Then the combined score with configurable weights (FR-HLT-04).
-- Overlap de-duplication and top-N selection (FR-HLT-05/06).
-- Banned-word flags (FR-HLT-09).
-- Unit tests for snapping, scoring, de-duplication and schema validation, plus a golden-file test against a mocked LLM.
+- Boundary snapping and length enforcement (FR-HLT-02/03).
+- Signal features: loudness peaks and speech rate. Combined score with configurable weights (FR-HLT-04).
+- Merge, overlap dedup, agreement bonus and top-N (FR-HLT-05/06/12).
+- GPU sequencing so Whisper and Gemma never overlap (FR-HLT-13).
+- **Ask Claude:** prompt-bundle export (FR-HLT-10) and JSON import with validation, re-merge and re-render trigger (FR-HLT-11).
+- Unit tests for snapping, scoring, dedup, agreement bonus and schema validation, plus a golden-file test against a mocked LLM.
 
-**Exit criteria:** a source yields 15 scored, non-overlapping, well-bounded candidates, and every candidate records its prompt version and model.
-
----
-
-## Phase 4 — Review queue UI (≈ 4 days)
-
-- Queue page with filters, sort by score, and status chips (FR-REV-01).
-- Candidate detail page: segment preview, approve or reject with a reason (FR-REV-02).
-- Trim controls by word or in 0.1-second steps with live preview (FR-REV-03).
-- Hook editor plus "Regenerate 3 alternatives" (FR-REV-04).
-- Keyboard shortcuts (FR-REV-05) and manual candidate creation from a transcript selection (FR-REV-06).
-
-**Exit criteria:** the owner can review 20 candidates in about 15 minutes (NFR-U1).
+**Exit criteria:** a source yields 15 scored, non-overlapping, well-bounded candidates recording origin, model and prompt version. A Claude import merges into the same list.
 
 ---
 
-## Phase 5 — Rendering (≈ 6–8 days, the hardest phase)
+## Phase 4 — Rendering (≈ 6–8 days, the hardest phase)
 
 Build in this order, with a test clip after each step:
 
 1. Frame-accurate cut plus loudness normalization (FR-RND-01/07).
-2. `fit-blur` layout. It's simple and always works, so it's the safe fallback.
+2. `fit-blur` layout. It is simple and always works, so it is the safe fallback.
 3. `auto-crop` with MediaPipe face tracking, smoothing (e.g. an exponential moving average plus a dead-zone) and center-crop fallback (FR-RND-02).
-4. ASS caption generator from word timestamps, with 3 style presets and automatic style variation per batch (FR-RND-04/05).
+4. ASS caption generator from word timestamps, with 3 style presets, bundled OFL fonts and automatic style variation per batch (FR-RND-04/05/11).
 5. Hook overlay (FR-RND-06).
-6. Export presets and per-platform duration checks (FR-RND-08).
-7. Clip versioning on re-render (FR-RND-09). Thumbnail frame picker (FR-RND-10).
+6. Export presets and per-platform duration warnings (FR-RND-08).
+7. Clip versioning on re-render (FR-RND-09). Thumbnail (FR-RND-10).
 8. `split` layout for two speakers (FR-RND-03, a should-have).
 
+- Detection triggers auto-render of every surviving candidate (FR-RND-01).
 - Tests: ASS generation (snapshot tests), crop-path smoothing (pure function), and ffmpeg argument building (no shell strings, NFR-S4).
 
-**Exit criteria:** an approved candidate renders a 1080×1920 MP4 with smooth reframing, readable animated captions and a hook, in under 90 seconds on CPU for a 60-second clip.
+**Exit criteria:** a finished detection run renders a 1080×1920 MP4 per candidate with smooth reframing, readable animated captions and a hook, in under 90 seconds on CPU for a 60-second clip.
 
 ---
 
-## Phase 6 — Metadata, export, post log, earnings (≈ 4–5 days)
+## Phase 5 — Review queue and Log (≈ 5–6 days)
 
-- Per-platform metadata generation with the campaign's required hashtags and mentions, plus validation and copy buttons (FR-META-01/02/03).
-- Single download and batch ZIP export with metadata text files (FR-POST-01).
-- Post logging, duplicate-post warning, and the "To submit" list (FR-POST-03/04/05).
-- View snapshots, entered one at a time or pasted in bulk (FR-ERN-01).
-- Earnings formula with tests for the edge cases: below the minimum, exactly at the cap, above the cap (FR-ERN-02).
-- Payouts and estimate-versus-actual (FR-ERN-03).
-- Dashboard (FR-ERN-04), then hook analytics (FR-ERN-05).
-- Optional: LLM parsing of a campaign's rules text (FR-CMP-03).
+- Review queue with filters by source and status, sort by score (FR-REV-01).
+- Player with Keep/Reject and optional reason (FR-REV-02).
+- Trim by word or 0.1 s, edit hook and caption text, change layout/style, Re-cut to a new version (FR-REV-03/04).
+- Downloads: single MP4 and batch ZIP (FR-REV-08).
+- Log page: videos and clips, status, notes, post links with platform/URL/date, auto `posted` status (FR-LOG-01 to 05).
+- Should-haves: hook alternatives via Gemma (FR-REV-05), keyboard shortcuts (FR-REV-06), manual clip from transcript selection (FR-REV-07).
 
-**Exit criteria:** the full loop runs end to end on a real campaign: source in, clips posted, views logged, earnings shown.
+**Exit criteria:** the owner can review 20 clips in about 15 minutes (NFR-U1), download the kept ones and log post links for them.
 
 ---
 
-## Phase 7 — Hardening (≈ 2–3 days)
+## Phase 6 — Hardening (≈ 2–3 days)
 
 - Disk usage view and cleanup of intermediate files (NFR-R3).
 - Error message review, so every failure says which stage and what to do (NFR-U2).
 - Performance pass against NFR-P1/P2/P3.
 - Backup script for Postgres plus the media folder.
+- Settings page polish (FR-SET-01).
 - Update all docs, and write a short "daily workflow" guide in `docs/WORKFLOW.md`.
+
+**Exit criteria:** the full loop runs end to end on a real source: source in, clips reviewed and downloaded, post links logged.
 
 ---
 
-## Later phases (after the MVP is used for a few weeks)
+## Later phases
+
+See `SRS.md` §8 for the "Possible later" list. None of it is scheduled.
 
 | Phase | Scope |
 |---|---|
-| 8 | YouTube Data API view fetching (read-only) for the owner's Shorts. |
-| 9 | Official API publishing with an approval gate: YouTube first, then Instagram Graph API, then TikTok after app audit. |
-| 10 | Arabic and RTL captions, B-roll and emoji overlays, smarter scoring trained on the owner's own view data. |
+| 7+ | Pick from SRS §8 after the MVP is used for a few weeks. |
 
 ---
 
@@ -137,9 +128,9 @@ Build in this order, with a test clip after each step:
 | Milestone | Phases | Rough total |
 |---|---|---|
 | M1 — "It understands the video" | 0–2 | ~1.5 weeks |
-| M2 — "It finds the moments" | 3–4 | ~2 weeks |
-| M3 — "It makes postable clips" | 5 | ~1.5 weeks |
-| M4 — "It tracks the money" (MVP done) | 6–7 | ~1.5 weeks |
+| M2 — "It finds the moments" | 3 | ~1 week |
+| M3 — "It makes clips" | 4 | ~1.5 weeks |
+| M4 — "It reviews and logs" (MVP done) | 5–6 | ~1.5 weeks |
 
 These estimates assume part-time work with a coding agent. Re-estimate after M1.
 
@@ -150,13 +141,15 @@ These estimates assume part-time work with a coding agent. Re-estimate after M1.
 | Risk | Mitigation |
 |---|---|
 | Reframing looks jittery or crops the wrong person | `fit-blur` fallback, smoothing plus dead-zone, a manual layout override per clip |
-| LLM picks weak moments | Signal-based scoring, versioned prompts, hook analytics feeding back into prompt changes |
-| CPU transcription is slow | Smaller default model, GPU profile, process overnight |
-| Template-looking output gets less reach | Built-in style variation (FR-RND-05), with each clip's hook written for that clip |
-| Scope creep into a SaaS | Single-user only. Multi-tenancy is explicitly out of scope (SRS §1.2). |
+| Gemma picks weak moments | Manual Claude import path, signal-based scoring, agreement bonus, versioned prompts |
+| GPU memory contention (Whisper vs Gemma on 12 GB) | Stages run sequentially (FR-HLT-13); the worker holds one GPU stage at a time |
+| WSL/Docker memory too low for `large-v3` | Raise `.wslconfig` memory to 12–16 GB (SRS §9) |
+| CPU transcription is slow | CPU fallback model `small`, GPU profile, process overnight |
+| Template-looking output gets less reach | Built-in style variation (FR-RND-05), with each hook written for that clip |
+| Scope creep into a SaaS or tracker | Single-user only. Everything else is in SRS §8 and unscheduled. |
 
 ---
 
 ## Before starting Phase 0
 
-The agent must get the owner's answers to the open questions in `SRS.md` §9, or at least questions 1 and 2.
+Confirm the `.wslconfig` memory increase (SRS §9). All other questions are resolved.

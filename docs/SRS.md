@@ -2,46 +2,51 @@
 
 | Field | Value |
 |---|---|
-| Version | 0.1 (draft) |
+| Version | 0.2 |
 | Owner | Ahmed Emad Mahfouz |
-| Status | Draft — open questions in §9 must be answered before the related work starts |
+| Status | Approved scope (2026-11-07) |
 | Related docs | `PLAN.md`, `AGENTS.md` |
+
+**Changelog**
+- 0.2 (2026-11-07): Scope reduced. Campaigns, earnings, analytics, post metadata, social accounts and login removed. Added local Gemma highlight detection plus manual Claude import, automatic rendering before review, and a video/clip log with manual post links. Open questions replaced by resolved decisions (§9).
+- 0.1: Initial draft.
 
 ---
 
 ## 1. Introduction
 
 ### 1.1 Purpose
-This document specifies the requirements for **ClipForge**, a personal tool that turns long-form videos (podcasts, streams, interviews) into short vertical clips for paid clipping campaigns. Clips go to TikTok, YouTube Shorts and Instagram Reels.
+This document specifies the requirements for **ClipForge**, a personal tool that takes a long-form video (podcast, stream, interview) and outputs vertical clips ready for review. It also keeps a log of all videos and clips, where the owner manually enters the links where he posted each clip.
 
 ### 1.2 Scope
-ClipForge automates the full pipeline from a source video to clips ready to post: ingest, transcription, highlight detection, cutting, 9:16 reframing, burned-in captions, hook text and post metadata. It also tracks campaigns, posted clips, views and estimated earnings.
+ClipForge automates the path from a source video to reviewed clips: ingest, transcription, highlight detection, cutting, 9:16 reframing, burned-in captions and hook text. Every candidate is rendered automatically. The owner then reviews the clips (keep, reject or re-cut), downloads the kept ones and posts them himself. He records the post links in the log.
 
 **In scope (MVP):**
-- One user (the owner), running locally with Docker Compose.
-- A **review queue**. Every clip is approved by the owner before export.
-- **Manual posting.** The owner downloads approved clips and posts them himself, then records the posted URLs in ClipForge.
+- One user (the owner), running locally with Docker Compose. No login. The API and the frontend bind to localhost only.
+- Automatic rendering of every surviving candidate, then a **review queue** of rendered clips.
+- **Manual posting.** The owner posts clips himself and enters the links in the log.
 
 **Out of scope (MVP):**
-- Multi-tenancy, sign-up, billing, teams.
-- Automatic publishing to any platform. A later phase may use only the official APIs (§8).
+- Multi-tenancy, sign-up, billing, teams, login.
+- Automatic publishing to any platform. A later phase may use only official APIs (§8).
 - Any engagement automation: likes, comments, follows, view boosting. This is permanently out of scope (§6.5).
 - Browser-automation posting or unofficial posting tools. Permanently out of scope.
+- Paid LLM APIs. The owner only has a Claude subscription, so no feature may require an API key.
 
 ### 1.3 Definitions
 
 | Term | Meaning |
 |---|---|
 | Source | A long-form video that clips are cut from. |
-| Campaign | A paid clipping program (e.g. on Whop Content Rewards or Clipping.net) with its own rates, caps and rules. |
-| Candidate | A highlight segment the system proposes, not yet rendered or not yet approved. |
-| Clip | A rendered vertical video made from a candidate. |
-| Post | A record of a clip published on a social account, entered by the owner. |
-| Hook | The on-screen text and opening line meant to stop the scroll in the first 1–2 seconds. |
-| CPM | The campaign's pay rate per 1,000 views. |
+| Candidate | A highlight segment the system proposes. Every surviving candidate is rendered automatically. |
+| Clip | A rendered vertical video made from a candidate. Each re-cut creates a new version. |
+| Post link | A URL where the owner posted a clip, entered by hand, tagged with a platform. |
+| Hook | The on-screen text shown in the first seconds of a clip to stop the scroll. |
+| Origin | Where a candidate came from: `gemma` (local model), `claude_import` (manual import) or `manual` (owner selection). |
+| Prompt bundle | A file the owner downloads per source and pastes into Claude Code ("Ask Claude"). |
 
 ### 1.4 Users
-There is a single user: **the owner**, a technical user who runs the stack locally. No roles or permissions are needed in the MVP.
+There is a single user: **the owner**, a technical user who runs the stack locally. No roles or permissions are needed.
 
 ---
 
@@ -55,22 +60,23 @@ ClipForge is a standalone system:
 - **Database:** PostgreSQL.
 - **Media storage:** a local filesystem volume, behind a storage interface so S3-compatible storage can be added later.
 - **Frontend:** Next.js (App Router, TypeScript) with Tailwind + shadcn/ui.
-- **LLM:** reached through a provider-agnostic interface. The provider and model are set in config.
+- **LLM:** a provider interface in `adapters/llm/`. The default provider is local **Ollama** running on the host (not containerized) with model `gemma4:12b`. Containers reach it at a configurable URL (default `http://host.docker.internal:11434`). A manual "Ask Claude" path covers better-quality picks without any API (§4.4).
 
 ### 2.2 Operating environment
-- Runs on the owner's desktop through Docker Compose (Windows with WSL2 or Linux).
-- An NVIDIA GPU is **optional**. Transcription must work on CPU and use CUDA when it's available.
-- Internet access is needed for LLM calls and for downloading sources from URLs.
+- Runs on the owner's desktop through Docker Compose (Windows with WSL2, or Linux).
+- GPU: NVIDIA RTX 3060 12 GB. Transcription uses CUDA when available and falls back to CPU.
+- Whisper and Gemma share the GPU memory, so they run **sequentially**, never concurrently.
+- Internet access is needed only for downloading sources from URLs.
 
 ### 2.3 Constraints
 - All documentation, code comments and UI text are in English.
 - Only the official, documented APIs of social platforms may be used (later phases only).
-- The owner must be authorized to clip every source. ClipForge records which campaign authorizes each source.
+- The owner must be authorized to clip every source. ClipForge records the permission type and a note for each source.
+- No paid API keys are required anywhere.
 
-### 2.4 Assumptions (to be confirmed, see §9)
-- Campaigns usually provide source footage as a file or a direct link (Google Drive, Dropbox, YouTube).
-- Clip length targets 20–60 seconds and can be configured per campaign.
-- Source language is English at first. Arabic support is a later option.
+### 2.4 Assumptions
+- Source language is English.
+- Default clip length is 20–60 seconds.
 
 ---
 
@@ -78,16 +84,16 @@ ClipForge is a standalone system:
 
 ```
 Source (upload / URL)
-  → Probe (ffprobe)            → metadata
-  → Extract audio (ffmpeg)     → 16 kHz mono WAV
-  → Transcribe (faster-whisper)→ segments + word timestamps
-  → [optional] Diarize         → speaker turns
-  → Detect highlights (LLM + signals) → scored candidates
-  → Owner reviews candidates (approve / adjust / reject)
-  → Render clip: cut → reframe 9:16 → captions → hook overlay → export presets
-  → Generate metadata (caption, hashtags, title) per campaign rules
-  → Owner downloads, posts manually, records post URL
-  → Owner records view snapshots → earnings estimate + analytics
+  → Probe (ffprobe)                 → metadata
+  → Extract audio (ffmpeg)          → 16 kHz mono WAV
+  → Transcribe (faster-whisper)     → segments + word timestamps
+  → [optional] Diarize              → speaker turns
+  → Detect highlights (Gemma)       → scored candidates
+      [optional, any time after transcription: Claude import
+       → re-runs merge/dedup and renders the new candidates]
+  → Auto-render clips: cut → reframe 9:16 → captions → hook overlay → export
+  → Owner reviews (keep / reject / re-cut)
+  → Owner downloads, posts manually, enters links in the log
 ```
 
 Each stage is an idempotent background job. Every stage writes its status and output to the database, so a failed stage can be retried without redoing earlier stages.
@@ -98,113 +104,92 @@ Each stage is an idempotent background job. Every stage writes its status and ou
 
 Priority: **M** = must (MVP), **S** = should (MVP if time allows), **C** = could (later).
 
-### 4.1 Campaigns (FR-CMP)
+### 4.1 Sources (FR-SRC)
 
 | ID | Requirement | Priority |
 |---|---|---|
-| FR-CMP-01 | The owner can create, edit and archive campaigns. | M |
-| FR-CMP-02 | A campaign stores: name, platform/marketplace (free text plus a preset list), CPM (decimal, currency), minimum views for payout, max payout per clip, overall budget (optional), allowed target platforms (TikTok / Shorts / Reels), allowed viewer regions (free text), required hashtags, required mentions or tags, banned words, clip length range, deadline, source link(s), raw rules text, and notes. | M |
-| FR-CMP-03 | The campaign's raw rules text can be parsed by the LLM into the structured fields of FR-CMP-02 as a **suggestion** that the owner confirms. The owner's confirmed values are the source of truth. | S |
-| FR-CMP-04 | A campaign shows its totals: clips approved, clips posted, total recorded views, estimated earnings. | M |
-
-### 4.2 Sources (FR-SRC)
-
-| ID | Requirement | Priority |
-|---|---|---|
-| FR-SRC-01 | The owner can add a source by **uploading a file** (mp4, mov, mkv, webm) up to a configurable size limit (default 10 GB). Uploads are resumable or chunked. | M |
+| FR-SRC-01 | The owner can add a source by **uploading a file** (mp4, mov, mkv, webm) up to a configurable size limit (default 10 GB). Uploads are chunked. | M |
 | FR-SRC-02 | The owner can add a source by **URL** (direct file, Google Drive share link, Dropbox link, YouTube link). Downloading runs as a background job and reports progress. | M |
-| FR-SRC-03 | Every source must be linked to a campaign (the authorization record), or to "Own content" for videos the owner made. | M |
+| FR-SRC-03 | Every source requires an authorization: `permission_type` (`own_content`, `campaign_or_creator_permission`, `other`) and a required short free-text `permission_note` (e.g. a campaign name or link). A source cannot be saved without both. | M |
 | FR-SRC-04 | The system probes each source and stores duration, resolution, fps, codecs and file size. | M |
 | FR-SRC-05 | The source page shows each pipeline stage's status (queued, running, done, failed) with error details and a **Retry stage** action. | M |
 | FR-SRC-06 | The owner can delete a source along with all its derived files. A confirmation is required. | M |
 
-### 4.3 Transcription (FR-TRN)
+### 4.2 Transcription (FR-TRN)
 
 | ID | Requirement | Priority |
 |---|---|---|
 | FR-TRN-01 | Audio is extracted to 16 kHz mono WAV. | M |
-| FR-TRN-02 | faster-whisper transcribes with **word-level timestamps**. The model size is configurable (default `small` on CPU, `large-v3` on GPU). | M |
+| FR-TRN-02 | faster-whisper transcribes with **word-level timestamps**. The model and device are configurable. Default: `large-v3` on GPU, with CPU fallback to `small`. | M |
 | FR-TRN-03 | Voice activity detection (VAD) filtering is on by default to reduce hallucinated text during silence. | M |
-| FR-TRN-04 | The transcript is stored as segments and words (start, end, text, confidence) and can be viewed in the UI alongside the video. | M |
+| FR-TRN-04 | The transcript is stored as segments and words (start, end, text, confidence) and shown in the UI, synced to the video player: clicking a word seeks the video. | M |
 | FR-TRN-05 | Speaker diarization (pyannote) is optional and gated behind a config flag and a Hugging Face token. | S |
-| FR-TRN-06 | The detected or selected language is stored. English is required. Other languages are best-effort. | M |
+| FR-TRN-06 | The detected language is stored. English is required. | M |
 
-### 4.4 Highlight detection (FR-HLT)
+### 4.3 Highlight detection (FR-HLT)
 
 | ID | Requirement | Priority |
 |---|---|---|
 | FR-HLT-01 | The transcript is split into overlapping windows that fit the LLM context. The LLM proposes candidate segments, each with start/end word indices, a title, a reason, and a suggested hook line. | M |
 | FR-HLT-02 | Candidate boundaries snap to sentence or word boundaries. A clip must never start or end mid-word. | M |
-| FR-HLT-03 | Candidate length must fall within the campaign's length range, or the global default of 20–60 seconds. | M |
-| FR-HLT-04 | Each candidate gets a **score** from 0 to 100. The score combines the LLM's rating (hook strength, self-contained idea, payoff, controversy or surprise) with signal features (audio loudness peaks, speech rate, laughter if detectable). The weights are configurable. | M |
-| FR-HLT-05 | Candidates that overlap a better-scored candidate by more than X% (default 50%) are removed. | M |
-| FR-HLT-06 | The number of candidates per source is configurable (default 15). | M |
-| FR-HLT-07 | All LLM prompts are stored as versioned template files, and each candidate records the prompt version and model that produced it. | M |
-| FR-HLT-08 | The LLM output must be validated against a JSON schema. Invalid output is retried up to N times, then the stage fails with a clear error. | M |
-| FR-HLT-09 | Banned words from the campaign are flagged on candidates that contain them. | S |
+| FR-HLT-03 | Candidate length must fall within the configured range (default 20–60 seconds). | M |
+| FR-HLT-04 | Each candidate gets a **score** from 0 to 100. The score combines the LLM rating (hook strength, self-contained idea, payoff, surprise) with signal features (audio loudness peaks, speech rate). The weights are configurable. | M |
+| FR-HLT-05 | Candidates from all origins merge into one list. A candidate that overlaps a better-scored candidate by more than X% (default 50%) is removed, keeping the higher score. | M |
+| FR-HLT-06 | The number of candidates kept per source is configurable (default top 15). | M |
+| FR-HLT-07 | All LLM prompts are stored as versioned template files. Each candidate records its `origin` (`gemma`, `claude_import`, `manual`), the model, and the prompt version. | M |
+| FR-HLT-08 | LLM output (Gemma or Claude import) must be validated against the same JSON schema. Invalid Gemma output is retried up to N times, then the stage fails with a clear error. An invalid import is rejected with the validation errors shown. | M |
+| FR-HLT-09 | The default automatic provider is local Ollama (`gemma4:12b`) on the host, reached at a configurable URL (default `http://host.docker.internal:11434`). No paid API key is ever required. | M |
+| FR-HLT-10 | **Ask Claude, export:** per source, the owner can download a prompt bundle file containing the timestamped transcript with word indices, Gemma's picks for reference, instructions, and the exact JSON schema. | M |
+| FR-HLT-11 | **Ask Claude, import:** the owner uploads the JSON file returned by Claude Code on the source page. It is validated (FR-HLT-08) and stored as `claude_import` candidates. The merge/dedup re-runs and new candidates are rendered automatically. The app never calls Claude automatically or in the background. | M |
+| FR-HLT-12 | A candidate proposed by more than one origin (overlap above the dedup threshold) gets a configurable agreement bonus on its score. | M |
+| FR-HLT-13 | Whisper and Gemma never run on the GPU at the same time. Stages that use the GPU run sequentially. | M |
 
-### 4.5 Review queue (FR-REV)
-
-| ID | Requirement | Priority |
-|---|---|---|
-| FR-REV-01 | The review queue lists candidates across sources, filterable by campaign, source and status (`proposed`, `approved`, `rejected`, `rendered`, `exported`) and sortable by score. | M |
-| FR-REV-02 | For each candidate the owner can preview the source segment in the browser, then approve, reject (optionally with a reason) or edit it. | M |
-| FR-REV-03 | The owner can adjust start and end times in steps of one word or 0.1 seconds, with a live preview. | M |
-| FR-REV-04 | The owner can edit the hook text and regenerate it through the LLM, getting 3 alternatives to pick from. | M |
-| FR-REV-05 | Keyboard shortcuts cover approve, reject, next and previous. | S |
-| FR-REV-06 | The owner can create a candidate manually by selecting a range in the transcript. | S |
-
-### 4.6 Rendering (FR-RND)
+### 4.4 Rendering (FR-RND)
 
 | ID | Requirement | Priority |
 |---|---|---|
-| FR-RND-01 | Approving a candidate queues a render job. Rendering cuts the segment with frame-accurate re-encoding, not stream copy. | M |
+| FR-RND-01 | Every candidate that survives merge/dedup and top-N is **rendered automatically**, with no pre-render approval. Rendering cuts the segment with frame-accurate re-encoding, not stream copy. | M |
 | FR-RND-02 | **Reframe to 9:16 (1080×1920):** MediaPipe face detection runs on sampled frames, the crop window follows the active face with smoothing (no jitter), and the system falls back to a center crop when no face is found. | M |
-| FR-RND-03 | Layout modes: `auto-crop` (default), `fit-blur` (the full 16:9 frame over a blurred fill) and `split` (two speakers stacked). The owner picks the mode per clip. | M (`split` = S) |
-| FR-RND-04 | **Captions:** word-by-word or phrase-by-phrase animated captions are generated as an ASS subtitle file from the word timestamps and burned in. Caption text is editable before render. | M |
-| FR-RND-05 | **Caption styles:** at least 3 presets (font, size, color, highlight color, position, uppercase on/off). To avoid template-identical output, the style can be set per clip or **varied automatically** across clips in a batch. | M |
+| FR-RND-03 | Layout modes: `auto-crop` (default), `fit-blur` (the full 16:9 frame over a blurred fill, the fallback layout) and `split` (two speakers stacked). The owner can change the mode per clip. | M (`split` = S) |
+| FR-RND-04 | **Captions:** word-by-word or phrase-by-phrase animated captions are generated as an ASS subtitle file from the word timestamps and burned in. Caption text is editable. | M |
+| FR-RND-05 | **Caption styles:** at least 3 presets (font, size, color, highlight color, position, uppercase on/off). The style can be set per clip or **varied automatically** across clips in a batch. | M |
 | FR-RND-06 | **Hook overlay:** the hook text shows at the top for the first N seconds (default 3), with a configurable style. | M |
 | FR-RND-07 | Audio is loudness-normalized (EBU R128, target around −14 LUFS). | M |
-| FR-RND-08 | **Export presets:** H.264 + AAC MP4 at 1080×1920 and 30 fps, plus the source fps if it's 60, with per-platform max duration checks for TikTok, Shorts and Reels. | M |
-| FR-RND-09 | Re-rendering a clip after edits creates a new **version**. Earlier versions are kept until the owner deletes them. | M |
+| FR-RND-08 | **Export:** H.264 + AAC MP4 at 1080×1920 and 30 fps (60 fps if the source is 60), with per-platform max-duration warnings for TikTok, Shorts and Reels. | M |
+| FR-RND-09 | Re-cutting a clip creates a new **version**. Earlier versions are kept until the owner deletes them. | M |
 | FR-RND-10 | A thumbnail or cover image is generated from a selectable frame. | S |
-| FR-RND-11 | Optional end-card or watermark if a campaign requires one. | C |
+| FR-RND-11 | Caption fonts are bundled with the app and open-licensed (OFL). System fonts are not used. | M |
 
-### 4.7 Post metadata (FR-META)
+### 4.5 Review (FR-REV)
 
-| ID | Requirement | Priority |
-|---|---|---|
-| FR-META-01 | For each clip and target platform, the LLM generates a caption or description, hashtags, and a title (for Shorts). It always includes the campaign's required hashtags and mentions. | M |
-| FR-META-02 | Metadata is editable and has a one-click **Copy** for each field. | M |
-| FR-META-03 | Metadata is checked against platform length limits, which are stored in config, and against the campaign's banned words. | M |
-
-### 4.8 Export and posting log (FR-POST)
+Review happens after rendering. Statuses: `to_review`, `kept`, `rejected`, `posted`.
 
 | ID | Requirement | Priority |
 |---|---|---|
-| FR-POST-01 | The owner can download a clip (a single MP4) or a batch (a ZIP of the MP4s plus a metadata text file for each clip). | M |
-| FR-POST-02 | The owner can register social **accounts** (platform, handle, niche, notes). | M |
-| FR-POST-03 | The owner can record a **post** with clip version, account, platform, post URL, posted-at time, and whether it was submitted to the campaign (flag and timestamp). | M |
-| FR-POST-04 | The system warns when the same clip version is posted twice to the same platform. | S |
-| FR-POST-05 | A "To submit" list shows posts not yet submitted to their campaign. | M |
+| FR-REV-01 | The review queue lists rendered clips, filterable by source and status and sortable by score. | M |
+| FR-REV-02 | The owner can play a clip in the browser, then **Keep** or **Reject** it (optionally with a reason). | M |
+| FR-REV-03 | The owner can adjust start and end times in steps of one word or 0.1 seconds. | M |
+| FR-REV-04 | The owner can edit the hook text and caption text and change the layout and caption style, then **Re-cut**, which renders a new clip version (FR-RND-09). | M |
+| FR-REV-05 | "Regenerate 3 hook alternatives" uses Gemma and lets the owner pick one. | S |
+| FR-REV-06 | Keyboard shortcuts cover keep, reject, next and previous. | S |
+| FR-REV-07 | The owner can create a clip manually by selecting a range in the transcript (`origin = manual`). | S |
+| FR-REV-08 | The owner can download a single clip MP4 or a batch ZIP of MP4s. | M |
 
-### 4.9 Views and earnings (FR-ERN)
-
-| ID | Requirement | Priority |
-|---|---|---|
-| FR-ERN-01 | The owner can add **view snapshots** (views, optional likes/comments/shares, recorded-at) for each post, one at a time or in bulk from a pasted table. | M |
-| FR-ERN-02 | Estimated earnings per post = `0` if views < campaign minimum, otherwise `min(views / 1000 × CPM, max payout per clip)`. | M |
-| FR-ERN-03 | The owner can record actual payouts (amount, currency, date, campaign, note) and compare them with estimates. | M |
-| FR-ERN-04 | The dashboard shows earnings by campaign and by period, views per post over time, and the top posts. | M |
-| FR-ERN-05 | **Hook analytics:** views grouped by hook pattern, caption style, layout mode, clip length bucket and posting hour, so the owner can see what performs. | S |
-| FR-ERN-06 | View counts for YouTube Shorts are fetched automatically through the YouTube Data API (read-only). | C (Phase 2) |
-
-### 4.10 Settings (FR-SET)
+### 4.6 Log (FR-LOG)
 
 | ID | Requirement | Priority |
 |---|---|---|
-| FR-SET-01 | Settings cover the LLM provider, model and API key (stored encrypted at rest or in env), the Whisper model, GPU on/off, default clip length, the default candidate count, caption style presets and scoring weights. | M |
-| FR-SET-02 | A local single-user login (password set at first run) protects the UI even though the app is local. | M |
+| FR-LOG-01 | A log page lists all videos (sources) and their clips. | M |
+| FR-LOG-02 | Each clip has a status (`to_review`, `kept`, `rejected`, `posted`) and free-text notes. | M |
+| FR-LOG-03 | Each clip can have **any number of post links**. Each link has a platform (`tiktok`, `youtube_shorts`, `instagram_reels`, `other`), a URL and a posted date. | M |
+| FR-LOG-04 | URLs are validated as http or https. All links are entered manually. | M |
+| FR-LOG-05 | A clip's status becomes `posted` when its first link is added. The owner can still change the status afterwards. | M |
+
+### 4.7 Settings (FR-SET)
+
+| ID | Requirement | Priority |
+|---|---|---|
+| FR-SET-01 | Settings cover the Ollama URL and model, the Whisper model and device, default clip length, candidate count, scoring weights (including the agreement bonus), and caption style presets. | M |
 
 ---
 
@@ -212,29 +197,24 @@ Priority: **M** = must (MVP), **S** = should (MVP if time allows), **C** = could
 
 | Entity | Key fields |
 |---|---|
-| `Campaign` | id, name, marketplace, cpm, currency, min_views, max_payout_per_clip, budget, platforms[], regions, required_hashtags[], required_mentions[], banned_words[], min_len_s, max_len_s, deadline, rules_text, status |
-| `Source` | id, campaign_id (nullable for own content), origin (`upload`/`url`), url, file_path, duration_s, width, height, fps, language, status |
-| `PipelineRun` / `StageRun` | id, source_id, stage, status, attempts, started_at, finished_at, error, output_ref |
+| `Source` | id, origin (`upload`/`url`), url, file_path, permission_type, permission_note, duration_s, width, height, fps, language, status |
+| `StageRun` | id, source_id, stage, status, attempts, started_at, finished_at, error, output_ref |
 | `TranscriptSegment` | id, source_id, idx, start_s, end_s, text, speaker |
 | `TranscriptWord` | id, segment_id, idx, start_s, end_s, text, prob |
-| `Candidate` | id, source_id, start_s, end_s, title, reason, hook_text, llm_score, signal_score, score, status, prompt_version, model, reject_reason |
-| `Clip` | id, candidate_id, version, layout_mode, caption_style, hook_style, file_path, duration_s, thumbnail_path, render_status |
-| `ClipMetadata` | id, clip_id, platform, title, caption, hashtags[] |
-| `SocialAccount` | id, platform, handle, niche, notes |
-| `Post` | id, clip_id, account_id, platform, url, posted_at, submitted_at |
-| `ViewSnapshot` | id, post_id, views, likes, comments, shares, recorded_at |
-| `Payout` | id, campaign_id, amount, currency, paid_at, note |
+| `Candidate` | id, source_id, start_s, end_s, title, reason, hook_text, origin (`gemma`/`claude_import`/`manual`), model, prompt_version, llm_score, signal_score, score, agreement (bool) |
+| `Clip` | id, candidate_id, version, layout_mode, caption_style, hook_text, caption overrides, file_path, duration_s, thumbnail_path, render_status, status (`to_review`/`kept`/`rejected`/`posted`), reject_reason, notes |
+| `PostLink` | id, clip_id, platform (`tiktok`/`youtube_shorts`/`instagram_reels`/`other`), url, posted_at, created_at |
 
-All tables have `created_at` and `updated_at`. Money values are stored as `NUMERIC(12,4)` along with a currency code.
+All tables have `created_at` and `updated_at`. Times are stored in UTC.
 
 ---
 
 ## 6. Non-functional requirements
 
 ### 6.1 Performance
-- NFR-P1: For a 60-minute source on GPU, candidates should be ready within **15 minutes** of ingest finishing. CPU is best-effort and progress must be visible.
+- NFR-P1: For a 60-minute source on the RTX 3060, candidates should be ready within **15 minutes** of ingest finishing. CPU is best-effort and progress must be visible.
 - NFR-P2: A 60-second clip should render in **under 90 seconds** on CPU.
-- NFR-P3: Review queue pages load in under 1 second for 1,000 candidates.
+- NFR-P3: The review queue loads in under 1 second for 1,000 clips.
 
 ### 6.2 Reliability
 - NFR-R1: Pipeline stages are idempotent and can be retried. A worker crash must not corrupt the database or leave partial files marked as done.
@@ -244,23 +224,23 @@ All tables have `created_at` and `updated_at`. Money values are stored as `NUMER
 ### 6.3 Maintainability
 - NFR-M1: Each pipeline stage is a separate module with a clear input/output contract, testable without the queue.
 - NFR-M2: The LLM, storage and transcription engine each sit behind an interface (ports and adapters).
-- NFR-M3: Test coverage of at least 70% for the `core/` pipeline logic (boundary snapping, scoring, earnings formula, ASS generation).
+- NFR-M3: Test coverage of at least 70% for the `core/` pipeline logic (boundary snapping, scoring, merge/dedup, ASS generation).
 - NFR-M4: Linting and formatting: ruff + mypy (strict on `core/`) for the backend, ESLint + Prettier + `tsc --noEmit` for the frontend.
 
 ### 6.4 Security and privacy
 - NFR-S1: Secrets are kept only in `.env`, which is never committed. `.env.example` is kept up to date.
-- NFR-S2: The API binds to localhost by default.
+- NFR-S2: The API and the frontend bind to localhost only. With no login, this is the app's protection.
 - NFR-S3: File uploads and URLs are validated (type, size, and no `file://` or internal-network URLs).
 - NFR-S4: ffmpeg and other subprocess calls use argument lists, never shell strings.
 
-### 6.5 Platform and campaign compliance (hard rules)
+### 6.5 Platform and compliance (hard rules)
 - NFR-C1: There is no code for automated likes, comments, follows, view inflation or account farming.
 - NFR-C2: There is no browser automation or unofficial API for posting. Later phases use only official APIs.
-- NFR-C3: Every source records its authorization (campaign or own content).
+- NFR-C3: Every source records its authorization: a permission type and a required note (FR-SRC-03).
 - NFR-C4: Output variation (FR-RND-05) is a built-in feature, so batches aren't template-identical.
 
 ### 6.6 Usability
-- NFR-U1: The review flow lets the owner process 20 candidates in about 15 minutes.
+- NFR-U1: The review flow lets the owner process 20 clips in about 15 minutes.
 - NFR-U2: Every error shown in the UI says which stage failed and what to do next.
 
 ---
@@ -273,24 +253,42 @@ All tables have `created_at` and `updated_at`. Money values are stored as `NUMER
 | faster-whisper | Transcription with word timestamps |
 | pyannote.audio (optional) | Speaker diarization |
 | MediaPipe | Face detection for reframing |
-| LLM API (configurable) | Highlight detection, hooks, metadata, rules parsing |
-| yt-dlp / HTTP download | Fetching sources from URLs the campaign provided |
-| YouTube Data API v3 (Phase 2, read-only) | View counts for the owner's own Shorts |
+| Ollama HTTP API (host, `gemma4:12b`) | Highlight detection and hook alternatives |
+| Claude Code (manual, via files) | Prompt bundle out, JSON file in. No API connection. |
+| yt-dlp / HTTP download | Fetching sources from URLs |
 
 ---
 
-## 8. Future phases (not MVP)
-- **Phase 2:** automatic view fetching for YouTube Shorts. Instagram Insights is an option for Business/Creator accounts.
-- **Phase 3:** official API publishing (YouTube Data API upload, TikTok Content Posting API after app audit, Instagram Graph API Reels), with a scheduled-post queue. Every post still needs owner approval.
-- **Phase 4:** Arabic captions (RTL rendering in ASS) and B-roll or emoji overlays.
+## 8. Possible later (not MVP)
+- Campaigns: entity, CRUD, rules parsing, totals.
+- CPM and earnings estimates.
+- Payouts and estimate-versus-actual.
+- View snapshots.
+- Dashboards and analytics (hook analytics).
+- Social accounts.
+- LLM post metadata (captions, hashtags, titles).
+- "To submit" list.
+- Duplicate-post warning.
+- YouTube Data API view fetching.
+- Official API publishing with an approval gate.
+- Arabic and RTL captions.
 
 ---
 
-## 9. Open questions (owner to answer)
-1. Which LLM provider and model should be the default? (Cost versus quality per highlight pass.)
-2. Does the desktop have an NVIDIA GPU, and which model? This sets the default Whisper size and the render presets.
-3. Which campaigns are first? Their rules decide the defaults for FR-CMP-02 (length, hashtags, regions).
-4. Do any target campaigns give sources only as YouTube links? If so, confirm that downloading them is allowed under those campaigns' terms.
-5. What currency should earnings be reported in (USD only, or USD plus EGP conversion)?
-6. Is the local password login enough, or should the app be reachable from a phone on the LAN?
-7. Should the final caption fonts be bundled (open-licensed fonts only) or use system fonts?
+## 9. Resolved decisions
+
+| Decision | Choice | Date |
+|---|---|---|
+| LLM | Local `gemma4:12b` via Ollama on the host, plus manual Claude import (no paid API) | 2026-11-07 |
+| GPU | RTX 3060 12 GB, Whisper `large-v3` | 2026-11-07 |
+| Review flow | Auto-render every candidate, then review | 2026-11-07 |
+| Links | Many per clip, tagged by platform, entered manually | 2026-11-07 |
+| Log fields | Status, posted date, notes | 2026-11-07 |
+| Permission | Required type + required note per source | 2026-11-07 |
+| Login | None. Localhost only | 2026-11-07 |
+| Clip defaults | 20–60 s, 15 picks, auto-crop with fit-blur fallback | 2026-11-07 |
+| Fonts | Bundled, open-licensed (OFL) | 2026-11-07 |
+| Tooling | git, `docs/` folder, pnpm, uv | 2026-11-07 |
+
+**Still open:**
+1. WSL/Docker memory is about 8 GB now. The owner asked to raise it to 12–16 GB in `.wslconfig`. Confirm it is done before Phase 2 (Whisper `large-v3`) and Phase 3 (Gemma).
