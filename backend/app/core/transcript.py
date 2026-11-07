@@ -1,4 +1,4 @@
-"""Pure transcript post-processing (FR-TRN-02, FR-TRN-06): no I/O, no Whisper import.
+"""Pure transcript post-processing (FR-TRN-02): no I/O, no Whisper import.
 
 The engine yields raw segments; this module turns them into clean, monotonic segments and words
 with contiguous global word indices (Phase 3 prompts reference words by that index).
@@ -6,8 +6,6 @@ with contiguous global word indices (Phase 3 prompts reference words by that ind
 
 from collections.abc import Iterable
 from dataclasses import dataclass, field
-
-LANGUAGE_ENGLISH = "en"
 
 
 @dataclass(frozen=True)
@@ -55,13 +53,6 @@ class EngineChoice:
     compute_type: str
 
 
-class LanguageError(Exception):
-    def __init__(self, language: str, probability: float) -> None:
-        super().__init__(f"detected {language} (p={probability:.2f})")
-        self.language = language
-        self.probability = probability
-
-
 def choose_engine(
     *,
     device_setting: str,
@@ -80,16 +71,6 @@ def choose_engine(
     if compute_type == "auto":
         compute_type = "float16" if use_cuda else "int8"
     return EngineChoice(device=device, model=chosen_model, compute_type=compute_type)
-
-
-def check_language(
-    language: str | None, probability: float, *, require_english: bool, threshold: float
-) -> None:
-    """Raise LanguageError when the audio is confidently not English (FR-TRN-06)."""
-    if not require_english or not language:
-        return
-    if language.lower() != LANGUAGE_ENGLISH and probability >= threshold:
-        raise LanguageError(language, probability)
 
 
 def _clamp(value: float, low: float, high: float | None) -> float:

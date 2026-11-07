@@ -9,6 +9,7 @@ from fastapi.concurrency import run_in_threadpool
 from app.api.deps import SourceServiceDep
 from app.schemas.sources import (
     ErrorDetail,
+    LanguageUpdate,
     OffsetConflict,
     SourceDetail,
     SourceList,
@@ -143,6 +144,22 @@ def get_source(source_id: UUID, service: SourceServiceDep) -> SourceDetail:
 )
 def retry_stage(source_id: UUID, stage: str, service: SourceServiceDep) -> SourceDetail:
     return service.retry_stage(source_id, stage)
+
+
+@router.put(
+    "/{source_id}/language",
+    operation_id="set_source_language",
+    response_model=SourceDetail,
+    responses={
+        404: {"model": ErrorDetail},
+        409: {"model": ErrorDetail},
+        422: {"model": ErrorDetail},
+    },
+)
+def set_source_language(
+    source_id: UUID, body: LanguageUpdate, service: SourceServiceDep
+) -> SourceDetail:
+    return service.set_language(source_id, body.language)
 
 
 @router.delete("/{source_id}", operation_id="delete_source", status_code=204, responses=_NOT_FOUND)

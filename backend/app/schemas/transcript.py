@@ -19,6 +19,6 @@ class TranscriptSegmentOut(BaseModel):
 
 
 class TranscriptOut(BaseModel):
-    language: str | None
+    language: str
     model: str | None
     segments: list[TranscriptSegmentOut]

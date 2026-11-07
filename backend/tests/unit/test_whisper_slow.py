@@ -28,7 +28,7 @@ def test_real_engine_on_fixture_audio(fixture_dir: Path, tmp_path: Path) -> None
     run_extract_audio(fixture_dir / "tiny.mp4", wav, duration_s=2.0)
     settings = Settings()  # honors CLIPFORGE_MODELS_DIR / CLIPFORGE_WHISPER_* from the env
     engine = FasterWhisperEngine(settings)
-    output = engine.transcribe(wav)
+    output = engine.transcribe(wav, "en")
     raw = list(output.segments)  # the fixture is a tone: zero segments is a valid transcript
     segments = normalize_segments(raw, output.duration_s)
     assert output.language

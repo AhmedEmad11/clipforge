@@ -15,13 +15,7 @@ from app.adapters.llm.ollama import OllamaClient
 from app.adapters.transcription import FasterWhisperEngine, TranscriptionEngine
 from app.config import Settings
 from app.core.progress import ProgressThrottle
-from app.core.transcript import (
-    LanguageError,
-    RawSegment,
-    Segment,
-    check_language,
-    normalize_segments,
-)
+from app.core.transcript import RawSegment, Segment, normalize_segments
 from app.models.transcript import TranscriptSegment, TranscriptWord
 from app.pipeline.context import StageContext
 from app.pipeline.errors import StageError
@@ -93,26 +87,11 @@ def run(ctx: StageContext) -> dict[str, Any]:
             log.info("asked Ollama to unload %s before loading Whisper", ", ".join(unloaded))
 
     try:
-        output = engine.transcribe(audio)
+        output = engine.transcribe(audio, source.language)
     except StageError:
         raise
     except Exception as exc:
         raise _engine_error(exc, choice.device) from exc
-
-    try:
-        check_language(
-            output.language,
-            output.language_probability,
-            require_english=settings.require_english,
-            threshold=settings.language_reject_probability,
-        )
-    except LanguageError as exc:
-        raise StageError(
-            f"the audio was detected as {exc.language} (p={exc.probability:.2f}). "
-            "ClipForge only supports English sources",
-            "Delete this source, or disable CLIPFORGE_REQUIRE_ENGLISH to process it anyway.",
-            retryable=False,
-        ) from exc
 
     duration = source.duration_s or output.duration_s
     throttle = ProgressThrottle(min_interval_s=1.0, min_delta=0.01)
@@ -129,10 +108,11 @@ def run(ctx: StageContext) -> dict[str, Any]:
 
     segments = normalize_segments(raw, duration)
     persist_transcript(ctx.session, ctx.source_id, segments)
-    source.language = output.language
     source.transcript_model = f"{choice.model} ({choice.device})"
     word_count = sum(len(s.words) for s in segments)
+    # Whisper's own guess is kept for debugging only; source.language stays the owner's choice.
     return {
+        "requested_language": source.language,
         "language": output.language,
         "language_probability": round(output.language_probability, 4),
         "model": choice.model,

@@ -21,7 +21,7 @@ from sqlalchemy.orm import Session
 
 from app.adapters.storage import StorageBackend
 from app.config import Settings
-from app.core.enums import SourceOrigin, SourceStatus
+from app.core.enums import SourceLanguage, SourceOrigin, SourceStatus
 from app.core.inbox import (
     README_TEXT,
     InboxKind,
@@ -55,7 +55,8 @@ def ensure_inbox_layout(inbox_dir: str | Path) -> None:
     for name in SUBFOLDERS:
         (root / name).mkdir(parents=True, exist_ok=True)
     readme = root / "README.txt"
-    if not readme.exists():
+    # Refresh our own README when its text changed (e.g. language folders), never a custom one.
+    if not readme.exists() or readme.read_text(encoding="utf-8").startswith(README_TEXT[:15]):
         readme.write_text(README_TEXT, encoding="utf-8")
 
 
@@ -179,7 +180,12 @@ class InboxService:
             raise InvalidRequestError(c.reason or "This file cannot be imported")
         if time.time() - st.st_mtime < self.settings.inbox_stable_s:
             raise ConflictError("The file is still being copied. Try again in a few seconds.")
-        source = self._import(src, body.permission_type, body.permission_note)
+        source = self._import(
+            src,
+            body.permission_type,
+            body.permission_note,
+            body.language or c.language or self.settings.default_language,
+        )
         return self._detail(source)
 
     def _detail(self, source: Source) -> SourceDetail:
@@ -188,7 +194,9 @@ class InboxService:
         )
 
     # ---- shared import ---------------------------------------------------
-    def _import(self, src: Path, permission_type: str, permission_note: str) -> Source:
+    def _import(
+        self, src: Path, permission_type: str, permission_note: str, language: SourceLanguage
+    ) -> Source:
         name = src.name
         ext = posixpath.splitext(name)[1].lower()
         source_id = uuid.uuid4()
@@ -207,6 +215,7 @@ class InboxService:
                 size_bytes=dest.stat().st_size,
                 permission_type=permission_type,
                 permission_note=permission_note,
+                language=language,
                 status=SourceStatus.PROCESSING,
             )
             self.session.add(source)
@@ -242,7 +251,12 @@ class InboxService:
                     tracker.forget(f.relative_path)  # changed between walk and now
                     continue
                 assert c.permission_type is not None and c.permission_note is not None  # noqa: S101
-                self._import(src, c.permission_type, c.permission_note)
+                self._import(
+                    src,
+                    c.permission_type,
+                    c.permission_note,
+                    c.language or self.settings.default_language,
+                )
                 imported += 1
             except (FileNotFoundError, NotFoundError):
                 log.info("inbox file vanished before import: %s", f.relative_path)

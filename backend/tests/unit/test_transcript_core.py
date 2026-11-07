@@ -1,12 +1,10 @@
-"""FR-TRN-02 / FR-TRN-06: transcript post-processing and engine selection."""
+"""FR-TRN-02: transcript post-processing and engine selection."""
 
 import pytest
 
 from app.core.transcript import (
-    LanguageError,
     RawSegment,
     RawWord,
-    check_language,
     choose_engine,
     normalize_segments,
 )
@@ -98,17 +96,6 @@ def test_prob_and_quality_fields_pass_through() -> None:
 
 def test_empty_input() -> None:
     assert normalize_segments([]) == []
-
-
-def test_fr_trn_06_language_check() -> None:
-    check_language("en", 0.99, require_english=True, threshold=0.6)
-    check_language("fr", 0.3, require_english=True, threshold=0.6)  # unsure: allowed
-    check_language("fr", 0.99, require_english=False, threshold=0.6)
-    check_language(None, 0.0, require_english=True, threshold=0.6)
-    with pytest.raises(LanguageError) as excinfo:
-        check_language("fr", 0.97, require_english=True, threshold=0.6)
-    assert excinfo.value.language == "fr"
-    assert excinfo.value.probability == 0.97
 
 
 @pytest.mark.parametrize(

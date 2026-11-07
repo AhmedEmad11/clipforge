@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 from app.adapters.network import validate_public_url
 from app.adapters.storage import StorageBackend
 from app.config import Settings
-from app.core.enums import SourceOrigin, SourceStatus, StageStatus
+from app.core.enums import SourceLanguage, SourceOrigin, SourceStatus, StageStatus
 from app.core.uploads import (
     OffsetMismatchError,
     UploadError,
@@ -35,6 +35,8 @@ from app.schemas.sources import (
     UrlSourceCreate,
 )
 from app.services.errors import ConflictError, InvalidRequestError, NotFoundError
+
+TRANSCRIBE_STAGE = "transcribe"
 
 
 @dataclass
@@ -85,6 +87,7 @@ class SourceService:
             size_bytes=body.size_bytes,
             permission_type=body.permission_type,
             permission_note=body.permission_note,
+            language=body.language or self.settings.default_language,
             status=SourceStatus.UPLOADING,
         )
         self.session.add(source)
@@ -102,6 +105,7 @@ class SourceService:
             url=url,
             permission_type=body.permission_type,
             permission_note=body.permission_note,
+            language=body.language or self.settings.default_language,
             status=SourceStatus.DOWNLOADING,
         )
         self.session.add(source)
@@ -178,6 +182,7 @@ class SourceService:
             "original_filename": source.original_filename,
             "status": source.status,
             "permission_type": source.permission_type,
+            "language": source.language,
             "size_bytes": source.size_bytes,
             "duration_s": source.duration_s,
             "width": source.width,
@@ -210,7 +215,6 @@ class SourceService:
             fps=source.fps,
             video_codec=source.video_codec,
             audio_codec=source.audio_codec,
-            language=source.language,
             updated_at=source.updated_at,
             stages=[StageRunOut.model_validate(r) for r in self._ordered_runs(runs)],
         )
@@ -235,6 +239,34 @@ class SourceService:
         # failed, or queued/running with a dead job (worker crashed, Redis flushed): re-run it
         discard_rq_job(run.rq_job_id)
         enqueue_stage(self.session, source_id, stage, deps=self._deps())
+        return self.get_detail(source_id)
+
+    def set_language(self, source_id: UUID, language: SourceLanguage) -> SourceDetail:
+        """Change the spoken language (FR-TRN-07). Re-runs transcription when it already ran."""
+        source = self._get(source_id)
+        running = [
+            run.stage
+            for run in source.stage_runs
+            if run.status == StageStatus.RUNNING and rq_job_is_alive(run.rq_job_id)
+        ]
+        if running:
+            raise ConflictError(
+                f"Stage '{running[0]}' is running, so the language cannot change now. "
+                "Wait for it to finish, then try again."
+            )
+        run = next((r for r in source.stage_runs if r.stage == TRANSCRIBE_STAGE), None)
+        if source.language == language and (run is None or run.status == StageStatus.DONE):
+            return self.get_detail(source_id)  # nothing to change
+        source.language = language
+        self.session.commit()
+        queued = (
+            run is not None and run.status == StageStatus.QUEUED and rq_job_is_alive(run.rq_job_id)
+        )
+        if run is not None and not queued:
+            # done or failed (or a dead job): replace the transcript using the new language.
+            # A queued transcribe reads the language when it starts, so saving is enough.
+            discard_rq_job(run.rq_job_id)
+            enqueue_stage(self.session, source_id, TRANSCRIBE_STAGE, deps=self._deps())
         return self.get_detail(source_id)
 
     def delete_source(self, source_id: UUID) -> None:

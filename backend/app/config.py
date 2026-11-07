@@ -4,6 +4,8 @@ from functools import lru_cache
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from app.core.enums import SourceLanguage
+
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_prefix="CLIPFORGE_", env_file=".env", extra="ignore")
@@ -39,7 +41,7 @@ class Settings(BaseSettings):
     extract_audio_timeout_s: int = 3600
     transcribe_timeout_s: int = 3 * 3600
 
-    # Transcription (FR-TRN-02/03/06). Models are cached under models_dir/whisper so the
+    # Transcription (FR-TRN-02/03/06/09). Models are cached under models_dir/whisper so the
     # ~1.6 GB large-v3-turbo download happens once.
     models_dir: str = "/data/models"
     whisper_device: str = "auto"  # auto | cuda | cpu
@@ -48,9 +50,8 @@ class Settings(BaseSettings):
     whisper_compute_type: str = "auto"  # auto: float16 on cuda, int8 on cpu
     whisper_beam_size: int = 5
     whisper_vad: bool = True
-    require_english: bool = True
-    # A non-English detection is only trusted at or above this probability.
-    language_reject_probability: float = 0.6
+    # Language is chosen per source, never auto-detected (FR-TRN-06); used when none is given.
+    default_language: SourceLanguage = SourceLanguage.EN
 
 
 @lru_cache

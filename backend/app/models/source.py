@@ -21,6 +21,7 @@ class Source(TimestampMixin, Base):
             name="ck_sources_permission_type",
         ),
         CheckConstraint("char_length(btrim(permission_note)) > 0", name="ck_sources_note_nonblank"),
+        CheckConstraint("language IN ('en', 'ar')", name="ck_sources_language"),
         CheckConstraint(
             "status IN ('uploading', 'downloading', 'processing', 'ready', 'failed')",
             name="ck_sources_status",
@@ -43,7 +44,8 @@ class Source(TimestampMixin, Base):
     fps: Mapped[float | None] = mapped_column(Float)
     video_codec: Mapped[str | None] = mapped_column(String(64))
     audio_codec: Mapped[str | None] = mapped_column(String(64))
-    language: Mapped[str | None] = mapped_column(String(16))  # set by the transcribe stage
+    # Spoken language, chosen by the owner (never auto-detected, FR-TRN-06): "en" or "ar".
+    language: Mapped[str] = mapped_column(String(16), nullable=False, server_default="en")
     # e.g. "large-v3-turbo (cuda)": what actually produced the transcript.
     transcript_model: Mapped[str | None] = mapped_column(String(100))
     status: Mapped[str] = mapped_column(String(16), nullable=False)

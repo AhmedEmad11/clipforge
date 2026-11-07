@@ -3,7 +3,7 @@ from enum import StrEnum
 
 from pydantic import BaseModel, Field
 
-from app.core.enums import PermissionType
+from app.core.enums import PermissionType, SourceLanguage
 from app.schemas.sources import PermissionNote
 
 
@@ -30,3 +30,6 @@ class InboxImport(BaseModel):
     relative_path: str = Field(min_length=1, max_length=2000)
     permission_type: PermissionType
     permission_note: PermissionNote
+    language: SourceLanguage | None = Field(
+        default=None, description="en or ar. Omitted: the server's default_language (FR-SRC-10)."
+    )

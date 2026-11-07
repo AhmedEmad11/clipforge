@@ -39,8 +39,8 @@ class TranscriptService:
             .where(TranscriptSegment.source_id == source_id)
             .order_by(TranscriptSegment.idx)
         ).all()
-        # An empty transcript (silent audio) is still a transcript once the language is set.
-        if not segments and source.language is None:
+        # An empty transcript (silent audio) is still a transcript once the model is recorded.
+        if not segments and source.transcript_model is None:
             raise NotFoundError("This source has no transcript yet")
         words_by_segment: dict[UUID, list[TranscriptWordOut]] = {}
         rows = self.session.execute(

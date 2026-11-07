@@ -74,9 +74,13 @@ def two_scans(tracker: InboxTracker, clock: Clock) -> int:
 def test_layout_and_readme(inbox: Path) -> None:
     assert {p.name for p in inbox.iterdir()} == {"own", "campaign", "other", "README.txt"}
     readme = inbox / "README.txt"
+    assert "ar/" in readme.read_text() and "English" in readme.read_text()
     readme.write_text("custom")
     ensure_inbox_layout(inbox)
     assert readme.read_text() == "custom"
+    readme.write_text("ClipForge inbox\nold text without language folders")
+    ensure_inbox_layout(inbox)  # our own stale README is refreshed (FR-SRC-10)
+    assert "ar/" in readme.read_text()
 
 
 @pytest.mark.parametrize(
@@ -107,6 +111,55 @@ def test_fr_src_07_08_09_auto_import_moves_file(
     assert moved.stat().st_ino == inode  # renamed, not copied
     assert scan(tracker, clock, advance=11) == 0
     assert len(sources()) == 1
+
+
+@pytest.mark.parametrize(
+    ("rel", "language"),
+    [
+        ("own/ar/a.mp4", "ar"),
+        ("own/a.mp4", "en"),
+        ("campaign/Cup/AR/deep/b.mov", "ar"),
+        ("other/Bob/en/c.mkv", "en"),
+        ("other/Bob/c.mkv", "en"),
+    ],
+)
+def test_fr_src_10_auto_import_stores_language(inbox: Path, rel: str, language: str) -> None:
+    put(inbox, rel)
+    clock = Clock()
+    assert two_scans(InboxTracker(clock=clock), clock) == 1
+    [source] = sources()
+    assert source.language == language
+
+
+def test_fr_src_10_default_language_setting_applies(
+    inbox: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from tests.conftest import clear_caches
+
+    monkeypatch.setenv("CLIPFORGE_DEFAULT_LANGUAGE", "ar")
+    clear_caches()
+    put(inbox, "own/a.mp4")
+    put(inbox, "own/en/b.mp4")
+    clock = Clock()
+    assert two_scans(InboxTracker(clock=clock), clock) == 2
+    assert {s.original_filename: s.language for s in sources()} == {"a.mp4": "ar", "b.mp4": "en"}
+
+
+def test_fr_src_10_manual_import_language(inbox: Path) -> None:
+    put(inbox, "loose.mp4")
+    put(inbox, "loose2.mp4")
+    client = make_client()
+    base = {"permission_type": "other", "permission_note": "ok"}
+    arabic = client.post(
+        "/api/inbox/import", json={**base, "relative_path": "loose.mp4", "language": "ar"}
+    )
+    default = client.post("/api/inbox/import", json={**base, "relative_path": "loose2.mp4"})
+    assert arabic.json()["language"] == "ar"
+    assert default.json()["language"] == "en"
+    bad = client.post(
+        "/api/inbox/import", json={**base, "relative_path": "loose2.mp4", "language": "fr"}
+    )
+    assert bad.status_code == 422
 
 
 def test_fr_src_07_unstable_file_waits(inbox: Path) -> None:
@@ -265,6 +318,39 @@ def test_delete_inbox_source_removes_file(inbox: Path) -> None:
     assert path.exists()
     assert make_client().delete(f"/api/sources/{source.id}").status_code == 204
     assert not path.exists()
+
+
+def test_migration_0005_backfills_language(database_url: str) -> None:
+    backend = Path(__file__).resolve().parents[2]
+    cfg = Config(str(backend / "alembic.ini"))
+    cfg.set_main_option("script_location", str(backend / "migrations"))
+    cfg.attributes["url"] = database_url
+    engine = create_engine(database_url)
+
+    def insert(language: str | None) -> None:
+        with engine.begin() as conn:
+            conn.execute(
+                text(
+                    "INSERT INTO sources (id, origin, permission_type, permission_note, status, "
+                    "language, created_at, updated_at) "
+                    "VALUES (:id, 'upload', 'other', 'n', 'ready', :lang, now(), now())"
+                ),
+                {"id": uuid.uuid4(), "lang": language},
+            )
+
+    command.upgrade(cfg, "head")
+    command.downgrade(cfg, "0004")
+    insert(None)
+    insert("fr")
+    insert("ar")
+    command.upgrade(cfg, "head")
+    with engine.connect() as conn:
+        rows = conn.execute(text("SELECT language FROM sources ORDER BY language")).scalars().all()
+    assert sorted(rows) == ["ar", "en", "en"]
+    with pytest.raises(IntegrityError):
+        insert("fr")
+    insert("en")
+    engine.dispose()
 
 
 def test_migration_0003_up_down(database_url: str) -> None:

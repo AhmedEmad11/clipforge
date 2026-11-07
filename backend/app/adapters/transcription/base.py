@@ -22,6 +22,7 @@ class TranscriptionEngine(Protocol):
         """Decide device/model/compute type without loading the model."""
         ...
 
-    def transcribe(self, audio_path: Path) -> EngineOutput:
-        """Load the model (once) and start transcribing; word timestamps always on."""
+    def transcribe(self, audio_path: Path, language: str) -> EngineOutput:
+        """Load the model (once) and start transcribing in `language` (an ISO code such as
+        "en" or "ar"; never auto-detected, FR-TRN-06). Word timestamps always on."""
         ...

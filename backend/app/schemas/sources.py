@@ -7,6 +7,7 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_vali
 from app.core.enums import (
     PERMISSION_NOTE_MAX_LENGTH,
     PermissionType,
+    SourceLanguage,
     SourceOrigin,
     SourceStatus,
     StageStatus,
@@ -25,12 +26,23 @@ class _PermissionIn(BaseModel):
     )
 
 
-class UploadCreate(_PermissionIn):
+class _LanguageIn(_PermissionIn):
+    language: SourceLanguage | None = Field(
+        default=None,
+        description="Spoken language, en or ar. Omitted: the default_language setting (FR-TRN-06).",
+    )
+
+
+class LanguageUpdate(BaseModel):
+    language: SourceLanguage
+
+
+class UploadCreate(_LanguageIn):
     filename: str = Field(min_length=1, max_length=500)
     size_bytes: int = Field(gt=0)
 
 
-class UrlSourceCreate(_PermissionIn):
+class UrlSourceCreate(_LanguageIn):
     url: str = Field(min_length=1, max_length=2048)
 
     @field_validator("url")
@@ -68,6 +80,7 @@ class SourceSummary(BaseModel):
     original_filename: str | None
     status: SourceStatus
     permission_type: PermissionType
+    language: SourceLanguage
     size_bytes: int | None
     duration_s: float | None
     width: int | None
@@ -88,7 +101,6 @@ class SourceDetail(SourceSummary):
     fps: float | None
     video_codec: str | None
     audio_codec: str | None
-    language: str | None
     updated_at: datetime
     stages: list[StageRunOut]
 

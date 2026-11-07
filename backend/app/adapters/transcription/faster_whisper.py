@@ -76,7 +76,7 @@ class FasterWhisperEngine:
             )
         return self._choice
 
-    def transcribe(self, audio_path: Path) -> EngineOutput:
+    def transcribe(self, audio_path: Path, language: str) -> EngineOutput:
         from faster_whisper import WhisperModel  # type: ignore[import-not-found,unused-ignore]
 
         s = self._settings
@@ -94,7 +94,7 @@ class FasterWhisperEngine:
             vad_filter=s.whisper_vad,
             # Off: feeding earlier text back in is what makes Whisper loop on long audio.
             condition_on_previous_text=False,
-            language=None,  # auto-detect
+            language=language,  # chosen per source, never auto-detected (FR-TRN-06)
         )
         return EngineOutput(
             language=str(info.language),

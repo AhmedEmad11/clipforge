@@ -1,6 +1,6 @@
 import pytest
 
-from app.core.enums import PERMISSION_NOTE_MAX_LENGTH, PermissionType
+from app.core.enums import PERMISSION_NOTE_MAX_LENGTH, PermissionType, SourceLanguage
 from app.core.inbox import (
     InboxKind,
     classify,
@@ -96,3 +96,39 @@ def test_path_validation_rejects(bad: str) -> None:
 
 def test_path_validation_ok() -> None:
     assert validate_relative_path("own\\a.mp4") == "own/a.mp4"
+
+
+AR = SourceLanguage.AR
+EN = SourceLanguage.EN
+
+
+@pytest.mark.parametrize(
+    ("path", "ptype", "language"),
+    [
+        ("own/ar/a.mp4", OWN, AR),
+        ("own/en/a.mp4", OWN, EN),
+        ("own/AR/deep/a.mp4", OWN, AR),
+        ("own/En/a.mp4", OWN, EN),
+        ("campaign/Summer Cup/ar/a.mp4", CAMP, AR),
+        ("campaign/Summer Cup/EN/x/a.mp4", CAMP, EN),
+        ("other/Bob licence/Ar/a.mkv", OTHER, AR),
+        ("own/a.mp4", OWN, None),  # no language folder: the caller applies default_language
+        ("own/foo/a.mp4", OWN, None),  # other nested folders keep working
+        ("own/foo/ar/a.mp4", OWN, None),  # language folder must come right after the root
+        ("campaign/Summer Cup/a.mp4", CAMP, None),
+        ("campaign/Summer Cup/foo/ar/a.mp4", CAMP, None),
+        ("other/Bob/fr/a.mp4", OTHER, None),  # unsupported language folder is just a folder
+        ("own/ar.mp4", OWN, None),  # a file named ar is not a folder
+    ],
+)
+def test_fr_src_10_language_folder(
+    path: str, ptype: PermissionType, language: SourceLanguage | None
+) -> None:
+    c = classify(path)
+    assert (c.kind, c.permission_type, c.language) == (InboxKind.AUTO, ptype, language)
+
+
+@pytest.mark.parametrize("path", ["ar/a.mp4", "en/a.mp4", "loose/ar/a.mp4", "campaign/a.mp4"])
+def test_fr_src_10_needs_permission_has_no_language(path: str) -> None:
+    c = classify(path)
+    assert (c.kind, c.language) == (InboxKind.NEEDS_PERMISSION, None)

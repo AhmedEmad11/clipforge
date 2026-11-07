@@ -15,6 +15,19 @@ class PermissionType(StrEnum):
     OTHER = "other"
 
 
+class SourceLanguage(StrEnum):
+    """Spoken language of a source, chosen by the owner (FR-TRN-06). Never auto-detected."""
+
+    EN = "en"
+    AR = "ar"
+
+
+LANGUAGE_NAMES: dict[SourceLanguage, str] = {
+    SourceLanguage.EN: "English",
+    SourceLanguage.AR: "Arabic",
+}
+
+
 class SourceStatus(StrEnum):
     UPLOADING = "uploading"
     DOWNLOADING = "downloading"

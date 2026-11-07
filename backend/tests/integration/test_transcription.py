@@ -47,6 +47,7 @@ class FakeEngine:
     probability = 0.99
     segments_factory = staticmethod(_segments)
     calls = 0
+    languages: list[str] = []
 
     def __init__(self, settings: Settings) -> None:
         pass
@@ -54,9 +55,10 @@ class FakeEngine:
     def resolve(self) -> EngineChoice:
         return EngineChoice(self.device, "fake-small", "int8")
 
-    def transcribe(self, audio_path: Path) -> EngineOutput:
+    def transcribe(self, audio_path: Path, language: str) -> EngineOutput:
         assert audio_path.name == "audio.wav" and audio_path.is_file()
         type(self).calls += 1
+        type(self).languages.append(language)
         segments: Iterator[RawSegment] = iter(type(self).segments_factory())
         return EngineOutput(self.language, self.probability, 2.0, segments)
 
@@ -64,7 +66,7 @@ class FakeEngine:
 @pytest.fixture(autouse=True)
 def fakes(monkeypatch: pytest.MonkeyPatch, ffprobe_json: str) -> type[FakeEngine]:
     class Engine(FakeEngine):
-        pass
+        languages: list[str] = []
 
     def fake_extract(src: Path, dst: Path, **kw: Any) -> None:
         Path(dst).write_bytes(b"RIFF....WAVE")
@@ -144,37 +146,18 @@ def test_rerun_replaces_transcript(
     assert fakes.calls == 2
 
 
-def test_fr_trn_06_non_english_fails_without_retry(
+def test_fr_trn_06_source_language_reaches_engine_and_is_not_overwritten(
     client: TestClient, tiny_mp4: bytes, fakes: type[FakeEngine]
 ) -> None:
-    fakes.language = "fr"
+    fakes.language = "fr"  # Whisper's own guess must neither fail the stage nor replace the choice
     fakes.probability = 0.97
     sid, detail = _process(client, tiny_mp4)
     run = stage(detail, "transcribe")
-    assert run["status"] == "failed"
-    assert run["attempts"] == 1
-    assert run["error"] == (
-        "Transcribe failed: the audio was detected as fr (p=0.97). "
-        "ClipForge only supports English sources. "
-        "Delete this source, or disable CLIPFORGE_REQUIRE_ENGLISH to process it anyway."
-    )
-    assert detail["status"] == "failed"
-    assert _counts() == (0, 0)
-    assert client.get(f"/api/sources/{sid}/transcript").status_code == 404
-
-
-def test_fr_trn_06_require_english_can_be_disabled(
-    client: TestClient, tiny_mp4: bytes, fakes: type[FakeEngine], monkeypatch: pytest.MonkeyPatch
-) -> None:
-    from tests.conftest import clear_caches
-
-    monkeypatch.setenv("CLIPFORGE_REQUIRE_ENGLISH", "false")
-    clear_caches()
-    fakes.language = "fr"
-    fakes.probability = 0.97
-    sid, detail = _process(make_client(), tiny_mp4)
-    assert stage(detail, "transcribe")["status"] == "done"
-    assert detail["language"] == "fr"
+    assert run["status"] == "done"
+    assert fakes.languages == ["en"]
+    assert detail["language"] == "en"
+    assert (run["output_ref"]["language"], run["output_ref"]["requested_language"]) == ("fr", "en")
+    assert client.get(f"/api/sources/{sid}/transcript").json()["language"] == "en"
 
 
 def test_fr_hlt_13_cuda_unloads_ollama_first(
