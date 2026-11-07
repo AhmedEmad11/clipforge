@@ -769,6 +769,212 @@
         }
       }
     },
+    "/api/sources/{source_id}/candidates": {
+      "get": {
+        "tags": [
+          "candidates"
+        ],
+        "summary": "List Candidates",
+        "operationId": "list_candidates",
+        "parameters": [
+          {
+            "name": "source_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Source Id"
+            }
+          },
+          {
+            "name": "all",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Also list dropped candidates, with the reason they were dropped.",
+              "default": false,
+              "title": "All"
+            },
+            "description": "Also list dropped candidates, with the reason they were dropped."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CandidateOut"
+                  },
+                  "title": "Response List Candidates"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sources/{source_id}/claude-bundle": {
+      "get": {
+        "tags": [
+          "candidates"
+        ],
+        "summary": "Get Claude Bundle",
+        "operationId": "get_claude_bundle",
+        "parameters": [
+          {
+            "name": "source_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Source Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Prompt bundle file to download",
+            "content": {
+              "text/markdown": {}
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sources/{source_id}/candidates/import": {
+      "post": {
+        "tags": [
+          "candidates"
+        ],
+        "summary": "Import Candidates",
+        "description": "Import the JSON Claude returned. The file's text goes in `content`.",
+        "operationId": "import_candidates",
+        "parameters": [
+          {
+            "name": "source_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Source Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImportRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CandidateOut"
+                  },
+                  "title": "Response Import Candidates"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        }
+      }
+    },
     "/api/inbox": {
       "get": {
         "tags": [
@@ -854,6 +1060,161 @@
   },
   "components": {
     "schemas": {
+      "CandidateOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "source_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Source Id"
+          },
+          "origin": {
+            "type": "string",
+            "title": "Origin",
+            "description": "gemma, claude_import or manual."
+          },
+          "model": {
+            "type": "string",
+            "title": "Model"
+          },
+          "prompt_version": {
+            "type": "string",
+            "title": "Prompt Version"
+          },
+          "start_word_idx": {
+            "type": "integer",
+            "title": "Start Word Idx"
+          },
+          "end_word_idx": {
+            "type": "integer",
+            "title": "End Word Idx"
+          },
+          "start_s": {
+            "type": "number",
+            "title": "Start S"
+          },
+          "end_s": {
+            "type": "number",
+            "title": "End S"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "hook": {
+            "type": "string",
+            "title": "Hook"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          },
+          "hook_strength": {
+            "type": "integer",
+            "title": "Hook Strength"
+          },
+          "self_contained": {
+            "type": "integer",
+            "title": "Self Contained"
+          },
+          "payoff": {
+            "type": "integer",
+            "title": "Payoff"
+          },
+          "surprise": {
+            "type": "integer",
+            "title": "Surprise"
+          },
+          "llm_score": {
+            "type": "number",
+            "title": "Llm Score",
+            "description": "Mean of the four ratings, 0..1."
+          },
+          "loudness_score": {
+            "type": "number",
+            "title": "Loudness Score",
+            "description": "Loudness percentile of the span, 0..1."
+          },
+          "speech_rate_score": {
+            "type": "number",
+            "title": "Speech Rate Score",
+            "description": "Speech rate vs the source median, 0..1."
+          },
+          "agreement_bonus": {
+            "type": "number",
+            "title": "Agreement Bonus"
+          },
+          "score": {
+            "type": "number",
+            "title": "Score",
+            "description": "Final score, 0..100."
+          },
+          "kept": {
+            "type": "boolean",
+            "title": "Kept"
+          },
+          "rank": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rank"
+          },
+          "dropped_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dropped Reason"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "source_id",
+          "origin",
+          "model",
+          "prompt_version",
+          "start_word_idx",
+          "end_word_idx",
+          "start_s",
+          "end_s",
+          "title",
+          "hook",
+          "reason",
+          "hook_strength",
+          "self_contained",
+          "payoff",
+          "surprise",
+          "llm_score",
+          "loudness_score",
+          "speech_rate_score",
+          "agreement_bonus",
+          "score",
+          "kept",
+          "rank",
+          "dropped_reason",
+          "created_at"
+        ],
+        "title": "CandidateOut"
+      },
       "CheckResult": {
         "properties": {
           "ok": {
@@ -929,6 +1290,43 @@
           "checks"
         ],
         "title": "HealthResponse"
+      },
+      "ImportErrorOut": {
+        "properties": {
+          "detail": {
+            "type": "string",
+            "title": "Detail"
+          },
+          "errors": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Errors"
+          }
+        },
+        "type": "object",
+        "required": [
+          "detail",
+          "errors"
+        ],
+        "title": "ImportErrorOut"
+      },
+      "ImportRequest": {
+        "properties": {
+          "content": {
+            "type": "string",
+            "maxLength": 2000000,
+            "minLength": 1,
+            "title": "Content",
+            "description": "The text of the JSON file Claude returned (FR-HLT-11)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "content"
+        ],
+        "title": "ImportRequest"
       },
       "InboxImport": {
         "properties": {
