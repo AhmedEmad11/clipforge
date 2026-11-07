@@ -1,0 +1,28 @@
+import subprocess
+
+import pytest
+
+from app.adapters.video import ffmpeg
+
+
+def test_version_args_are_a_list() -> None:
+    args = ffmpeg.build_version_args()
+    assert isinstance(args, list)
+    assert args[0] == "ffmpeg"
+
+
+def test_version_parses_first_line(monkeypatch: pytest.MonkeyPatch) -> None:
+    def fake_run(args: list[str], **kw: object) -> subprocess.CompletedProcess[str]:
+        assert kw.get("shell") is None
+        return subprocess.CompletedProcess(args, 0, stdout="ffmpeg version 7.1\nmore\n")
+
+    monkeypatch.setattr(subprocess, "run", fake_run)
+    assert ffmpeg.ffmpeg_version() == "ffmpeg version 7.1"
+
+
+def test_version_none_when_missing(monkeypatch: pytest.MonkeyPatch) -> None:
+    def boom(*a: object, **k: object) -> None:
+        raise FileNotFoundError
+
+    monkeypatch.setattr(subprocess, "run", boom)
+    assert ffmpeg.ffmpeg_version() is None
