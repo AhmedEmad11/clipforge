@@ -2,6 +2,7 @@ import type { components } from "./schema";
 import { api } from "./client";
 import { API_BASE_URL } from "./config";
 import { requestError } from "./errors";
+import type { SourceLanguage } from "@/lib/language";
 
 export type SourceSummary = components["schemas"]["SourceSummary"];
 export type SourceDetail = components["schemas"]["SourceDetail"];
@@ -62,6 +63,15 @@ export async function retryStage(id: string, stage: string) {
   return unwrap(
     await api.POST("/api/sources/{source_id}/stages/{stage}/retry", {
       params: { path: { source_id: id, stage } },
+    }),
+  );
+}
+
+export async function setSourceLanguage(id: string, language: SourceLanguage) {
+  return unwrap(
+    await api.PUT("/api/sources/{source_id}/language", {
+      params: { path: { source_id: id } },
+      body: { language },
     }),
   );
 }

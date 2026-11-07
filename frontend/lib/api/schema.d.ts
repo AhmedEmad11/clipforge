@@ -160,6 +160,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sources/{source_id}/language": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set Source Language */
+        put: operations["set_source_language"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sources/{source_id}/transcript": {
         parameters: {
             query?: never;
@@ -270,6 +287,8 @@ export interface components {
             permission_type: components["schemas"]["PermissionType"];
             /** Permission Note */
             permission_note: string;
+            /** @description en or ar. Omitted: the server's default_language (FR-SRC-10). */
+            language?: components["schemas"]["SourceLanguage"] | null;
         };
         /** InboxItem */
         InboxItem: {
@@ -319,6 +338,10 @@ export interface components {
             /** Error */
             error?: string | null;
         };
+        /** LanguageUpdate */
+        LanguageUpdate: {
+            language: components["schemas"]["SourceLanguage"];
+        };
         /** OffsetConflict */
         OffsetConflict: {
             /** Detail */
@@ -353,6 +376,7 @@ export interface components {
             original_filename: string | null;
             status: components["schemas"]["SourceStatus"];
             permission_type: components["schemas"]["PermissionType"];
+            language: components["schemas"]["SourceLanguage"];
             /** Size Bytes */
             size_bytes: number | null;
             /** Duration S */
@@ -388,8 +412,6 @@ export interface components {
             video_codec: string | null;
             /** Audio Codec */
             audio_codec: string | null;
-            /** Language */
-            language: string | null;
             /**
              * Updated At
              * Format: date-time
@@ -398,6 +420,12 @@ export interface components {
             /** Stages */
             stages: components["schemas"]["StageRunOut"][];
         };
+        /**
+         * SourceLanguage
+         * @description Spoken language of a source, chosen by the owner (FR-TRN-06). Never auto-detected.
+         * @enum {string}
+         */
+        SourceLanguage: "en" | "ar";
         /** SourceList */
         SourceList: {
             /** Items */
@@ -427,6 +455,7 @@ export interface components {
             original_filename: string | null;
             status: components["schemas"]["SourceStatus"];
             permission_type: components["schemas"]["PermissionType"];
+            language: components["schemas"]["SourceLanguage"];
             /** Size Bytes */
             size_bytes: number | null;
             /** Duration S */
@@ -483,7 +512,7 @@ export interface components {
         /** TranscriptOut */
         TranscriptOut: {
             /** Language */
-            language: string | null;
+            language: string;
             /** Model */
             model: string | null;
             /** Segments */
@@ -525,6 +554,8 @@ export interface components {
              * @description Short note proving authorization, e.g. a campaign name or link (FR-SRC-03).
              */
             permission_note: string;
+            /** @description Spoken language, en or ar. Omitted: the default_language setting (FR-TRN-06). */
+            language?: components["schemas"]["SourceLanguage"] | null;
             /** Filename */
             filename: string;
             /** Size Bytes */
@@ -553,6 +584,8 @@ export interface components {
              * @description Short note proving authorization, e.g. a campaign name or link (FR-SRC-03).
              */
             permission_note: string;
+            /** @description Spoken language, en or ar. Omitted: the default_language setting (FR-TRN-06). */
+            language?: components["schemas"]["SourceLanguage"] | null;
             /** Url */
             url: string;
         };
@@ -994,6 +1027,59 @@ export interface operations {
         responses: {
             /** @description Successful Response */
             202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SourceDetail"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDetail"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDetail"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDetail"];
+                };
+            };
+        };
+    };
+    set_source_language: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                source_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LanguageUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };

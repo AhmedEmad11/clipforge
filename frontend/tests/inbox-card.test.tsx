@@ -67,7 +67,20 @@ describe("InboxItems", () => {
       relative_path: "loose.mp4",
       permission_type: "other",
       permission_note: "friend said ok",
+      language: "en",
     });
+  });
+
+  it("sends the chosen spoken language with the import (FR-SRC-10)", async () => {
+    importInboxFile.mockResolvedValue({ id: "s1" });
+    setup();
+    const user = userEvent.setup();
+    const form = within(screen.getByRole("form", { name: "Import loose.mp4" }));
+    expect(form.getByLabelText("Spoken language")).toHaveValue("en");
+    await user.selectOptions(form.getByLabelText("Spoken language"), "ar");
+    await user.type(form.getByLabelText("Permission note"), "ok");
+    await user.click(form.getByRole("button", { name: "Import" }));
+    expect(importInboxFile).toHaveBeenCalledWith(expect.objectContaining({ language: "ar" }));
   });
 
   it("shows server errors", async () => {

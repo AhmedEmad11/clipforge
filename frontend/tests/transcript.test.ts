@@ -46,6 +46,28 @@ describe("findMatches", () => {
   it("matches phrases over consecutive words", () => {
     expect(findMatches(norm, "world hello")).toEqual([{ start: 1, length: 2 }]);
   });
+  it("finds Arabic text regardless of diacritics and alef or yaa forms (FR-TRN-06)", () => {
+    const arabic = prepareTranscript({
+      segments: [
+        {
+          idx: 0,
+          start_s: 0,
+          end_s: 2,
+          text: "",
+          speaker: null,
+          words: [
+            { idx: 0, start_s: 0, end_s: 1, text: " أَهْلاً", prob: 1 },
+            { idx: 1, start_s: 1, end_s: 2, text: " بكم،", prob: 1 },
+            { idx: 2, start_s: 2, end_s: 3, text: " hello", prob: 1 },
+          ],
+        },
+      ],
+    }).norm;
+    expect(findMatches(arabic, "اهلا")).toEqual([{ start: 0, length: 1 }]);
+    expect(findMatches(arabic, "بكم")).toEqual([{ start: 1, length: 1 }]);
+    expect(findMatches(arabic, "أهلا بكم")).toEqual([{ start: 0, length: 2 }]);
+    expect(findMatches(arabic, "hello")).toEqual([{ start: 2, length: 1 }]);
+  });
   it("returns nothing for empty or unmatched queries", () => {
     expect(findMatches(norm, "  ")).toEqual([]);
     expect(findMatches(norm, "zzz")).toEqual([]);

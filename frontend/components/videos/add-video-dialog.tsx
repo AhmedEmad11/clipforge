@@ -10,6 +10,7 @@ import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Progress } from "@/components/ui/progress";
+import { LanguageSelect } from "@/components/videos/language-select";
 import { PermissionFields } from "@/components/videos/permission-fields";
 import { fetchInbox, inboxKeys } from "@/lib/api/inbox";
 import { ApiRequestError, describeApiError } from "@/lib/api/errors";
@@ -22,6 +23,7 @@ import {
   type PermissionType,
 } from "@/lib/api/sources";
 import { formatBytes, formatSpeed } from "@/lib/format";
+import { DEFAULT_LANGUAGE, type SourceLanguage } from "@/lib/language";
 import { UploadCancelledError, UploadError, uploadFile, type UploadProgress } from "@/lib/upload";
 import { ALLOWED_EXTENSIONS, validateAddVideo } from "@/lib/validation";
 
@@ -44,6 +46,7 @@ export function AddVideoDialog({
   const [url, setUrl] = useState("");
   const [permissionType, setPermissionType] = useState<PermissionType>("own_content");
   const [note, setNote] = useState("");
+  const [language, setLanguage] = useState<SourceLanguage>(DEFAULT_LANGUAGE);
   const [touched, setTouched] = useState({ file: false, url: false, note: false });
   const [serverErrors, setServerErrors] = useState<Record<string, string>>({});
   const [generalError, setGeneralError] = useState<string | null>(null);
@@ -75,6 +78,7 @@ export function AddVideoDialog({
     setUrl("");
     setNote("");
     setPermissionType("own_content");
+    setLanguage(DEFAULT_LANGUAGE);
     setTouched({ file: false, url: false, note: false });
     setServerErrors({});
     setGeneralError(null);
@@ -143,6 +147,7 @@ export function AddVideoDialog({
           url: url.trim(),
           permission_type: permissionType,
           permission_note: note.trim(),
+          language,
         });
         await queryClient.invalidateQueries({ queryKey: sourceKeys.all });
         toast.success("Download queued.");
@@ -155,6 +160,7 @@ export function AddVideoDialog({
         size_bytes: file!.size,
         permission_type: permissionType,
         permission_note: note.trim(),
+        language,
       });
       await queryClient.invalidateQueries({ queryKey: sourceKeys.all });
       setSubmitting(false);
@@ -267,6 +273,13 @@ export function AddVideoDialog({
           onTypeChange={setPermissionType}
           onNoteChange={setNote}
           onNoteBlur={() => setTouched((t) => ({ ...t, note: true }))}
+        />
+
+        <LanguageSelect
+          idPrefix="add-video-language"
+          value={language}
+          disabled={locked}
+          onChange={setLanguage}
         />
 
         <p className="text-muted-foreground text-xs">

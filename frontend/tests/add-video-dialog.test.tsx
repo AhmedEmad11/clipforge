@@ -4,6 +4,12 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
+const createUrlSource = vi.fn();
+vi.mock("@/lib/api/sources", async (orig) => ({
+  ...(await orig<typeof import("@/lib/api/sources")>()),
+  createUrlSource: (...args: unknown[]) => createUrlSource(...args),
+}));
+vi.mock("sonner", () => ({ toast: { success: vi.fn() } }));
 
 import { AddVideoDialog } from "@/components/videos/add-video-dialog";
 
@@ -43,5 +49,27 @@ describe("AddVideoDialog", () => {
     expect(screen.getByRole("option", { name: "Campaign or creator permission" })).toBeInTheDocument();
     expect(screen.getByText("e.g. campaign name or link")).toBeInTheDocument();
     expect(screen.getByText("0/500")).toBeInTheDocument();
+  });
+
+  it("defaults the spoken language to English and sends the chosen one (FR-TRN-06)", async () => {
+    createUrlSource.mockResolvedValue({ id: "s1" });
+    setup();
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "From URL" }));
+    const language = screen.getByLabelText("Spoken language");
+    expect(language).toHaveValue("en");
+    expect(screen.getByRole("option", { name: "English" })).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: "Arabic" })).toBeInTheDocument();
+
+    await user.type(screen.getByLabelText("Video URL"), "https://example.com/a.mp4");
+    await user.type(screen.getByLabelText("Permission note"), "Campaign X");
+    await user.selectOptions(language, "ar");
+    await user.click(screen.getByRole("button", { name: "Add URL" }));
+    expect(createUrlSource).toHaveBeenCalledWith({
+      url: "https://example.com/a.mp4",
+      permission_type: "own_content",
+      permission_note: "Campaign X",
+      language: "ar",
+    });
   });
 });

@@ -98,6 +98,65 @@ describe("TranscriptView", () => {
   });
 });
 
+const arabic: Transcript = {
+  language: "ar",
+  model: "small",
+  segments: [
+    {
+      idx: 0,
+      start_s: 0,
+      end_s: 3,
+      text: "مرحبا بكم في القناة",
+      speaker: null,
+      words: [
+        { idx: 0, start_s: 0, end_s: 1, text: " مرحبا", prob: 0.9 },
+        { idx: 1, start_s: 1, end_s: 2, text: " بكم", prob: 0.9 },
+        { idx: 2, start_s: 2, end_s: 3, text: " YouTube", prob: 0.9 },
+      ],
+    },
+  ],
+};
+
+describe("TranscriptView right-to-left (FR-TRN-06)", () => {
+  it("renders Arabic right to left with auto-direction segments and LTR timestamps", () => {
+    setup(arabic);
+    const region = screen.getByRole("region", { name: "Transcript" });
+    expect(region).toHaveAttribute("dir", "rtl");
+    expect(region).toHaveAttribute("lang", "ar");
+    expect(screen.getByRole("button", { name: "مرحبا" }).parentElement).toHaveAttribute("dir", "auto");
+    expect(screen.getByRole("button", { name: "Play from 0:00" })).toHaveAttribute("dir", "ltr");
+  });
+
+  it("keeps English transcripts left to right", () => {
+    setup();
+    const region = screen.getByRole("region", { name: "Transcript" });
+    expect(region).toHaveAttribute("dir", "ltr");
+    expect(region).toHaveAttribute("lang", "en");
+  });
+
+  it("searches Arabic text", async () => {
+    setup(arabic);
+    await userEvent.type(screen.getByRole("searchbox", { name: "Search transcript" }), "بكم");
+    expect(screen.getByTestId("match-count")).toHaveTextContent("1 of 1");
+  });
+
+  it("moves to the next word with ArrowLeft in RTL and ArrowRight in LTR", async () => {
+    setup(arabic);
+    screen.getByRole("button", { name: "مرحبا" }).focus();
+    await userEvent.keyboard("{ArrowLeft}");
+    expect(screen.getByRole("button", { name: "بكم" })).toHaveFocus();
+    await userEvent.keyboard("{ArrowRight}");
+    expect(screen.getByRole("button", { name: "مرحبا" })).toHaveFocus();
+  });
+
+  it("keeps ArrowRight as forward for English", async () => {
+    setup();
+    screen.getAllByRole("button", { name: "Hello" })[0].focus();
+    await userEvent.keyboard("{ArrowRight}");
+    expect(screen.getByRole("button", { name: "brave" })).toHaveFocus();
+  });
+});
+
 describe("TranscriptPanel", () => {
   it("shows the pending message until the Transcribe stage is done", () => {
     const qc = new QueryClient();

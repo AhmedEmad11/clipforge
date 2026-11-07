@@ -6,16 +6,19 @@ import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { LanguageSelect } from "@/components/videos/language-select";
 import { PermissionFields } from "@/components/videos/permission-fields";
 import { describeApiError } from "@/lib/api/errors";
 import { fetchInbox, importInboxFile, inboxKeys, type InboxItem } from "@/lib/api/inbox";
 import { sourceKeys, type PermissionType } from "@/lib/api/sources";
 import { formatBytes } from "@/lib/format";
+import { DEFAULT_LANGUAGE, type SourceLanguage } from "@/lib/language";
 import { validateNote } from "@/lib/validation";
 
 export function InboxRow({ item, onImported }: { item: InboxItem; onImported?: () => void }) {
   const [type, setType] = useState<PermissionType>("own_content");
   const [note, setNote] = useState("");
+  const [language, setLanguage] = useState<SourceLanguage>(DEFAULT_LANGUAGE);
   const [touched, setTouched] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
   const queryClient = useQueryClient();
@@ -27,6 +30,7 @@ export function InboxRow({ item, onImported }: { item: InboxItem; onImported?: (
         relative_path: item.relative_path,
         permission_type: type,
         permission_note: note.trim(),
+        language,
       }),
     onSuccess: async () => {
       await Promise.all([
@@ -102,6 +106,12 @@ export function InboxRow({ item, onImported }: { item: InboxItem; onImported?: (
           onNoteChange={setNote}
           onNoteBlur={() => setTouched(true)}
         />
+        <LanguageSelect
+          idPrefix={`${idPrefix}-language`}
+          value={language}
+          disabled={importer.isPending}
+          onChange={setLanguage}
+        />
         {serverError && (
           <p role="alert" className="text-destructive text-sm">
             {serverError}
@@ -123,7 +133,8 @@ export function InboxItems({ data }: { data: { inbox_path_hint: string; items: I
         <CardDescription>
           Files in <code>{data.inbox_path_hint}</code>. Put them in <code>own/</code>,{" "}
           <code>campaign/&lt;name&gt;/</code> or <code>other/&lt;note&gt;/</code> to import automatically;
-          files elsewhere need a permission below.
+          files elsewhere need a permission below. Add an <code>ar/</code> or <code>en/</code> folder after
+          that (for example <code>own/ar/</code>) to set the spoken language; the default is English.
         </CardDescription>
       </CardHeader>
       <CardContent>

@@ -587,6 +587,79 @@
         }
       }
     },
+    "/api/sources/{source_id}/language": {
+      "put": {
+        "tags": [
+          "sources"
+        ],
+        "summary": "Set Source Language",
+        "operationId": "set_source_language",
+        "parameters": [
+          {
+            "name": "source_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Source Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LanguageUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SourceDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        }
+      }
+    },
     "/api/sources/{source_id}/transcript": {
       "get": {
         "tags": [
@@ -873,6 +946,17 @@
             "maxLength": 500,
             "minLength": 1,
             "title": "Permission Note"
+          },
+          "language": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SourceLanguage"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "en or ar. Omitted: the server's default_language (FR-SRC-10)."
           }
         },
         "type": "object",
@@ -1007,6 +1091,18 @@
         ],
         "title": "JobStatus"
       },
+      "LanguageUpdate": {
+        "properties": {
+          "language": {
+            "$ref": "#/components/schemas/SourceLanguage"
+          }
+        },
+        "type": "object",
+        "required": [
+          "language"
+        ],
+        "title": "LanguageUpdate"
+      },
       "OffsetConflict": {
         "properties": {
           "detail": {
@@ -1082,6 +1178,9 @@
           },
           "permission_type": {
             "$ref": "#/components/schemas/PermissionType"
+          },
+          "language": {
+            "$ref": "#/components/schemas/SourceLanguage"
           },
           "size_bytes": {
             "anyOf": [
@@ -1228,17 +1327,6 @@
             ],
             "title": "Audio Codec"
           },
-          "language": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Language"
-          },
           "updated_at": {
             "type": "string",
             "format": "date-time",
@@ -1260,6 +1348,7 @@
           "original_filename",
           "status",
           "permission_type",
+          "language",
           "size_bytes",
           "duration_s",
           "width",
@@ -1275,11 +1364,19 @@
           "fps",
           "video_codec",
           "audio_codec",
-          "language",
           "updated_at",
           "stages"
         ],
         "title": "SourceDetail"
+      },
+      "SourceLanguage": {
+        "type": "string",
+        "enum": [
+          "en",
+          "ar"
+        ],
+        "title": "SourceLanguage",
+        "description": "Spoken language of a source, chosen by the owner (FR-TRN-06). Never auto-detected."
       },
       "SourceList": {
         "properties": {
@@ -1354,6 +1451,9 @@
           },
           "permission_type": {
             "$ref": "#/components/schemas/PermissionType"
+          },
+          "language": {
+            "$ref": "#/components/schemas/SourceLanguage"
           },
           "size_bytes": {
             "anyOf": [
@@ -1461,6 +1561,7 @@
           "original_filename",
           "status",
           "permission_type",
+          "language",
           "size_bytes",
           "duration_s",
           "width",
@@ -1577,14 +1678,7 @@
       "TranscriptOut": {
         "properties": {
           "language": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
+            "type": "string",
             "title": "Language"
           },
           "model": {
@@ -1714,6 +1808,17 @@
             "title": "Permission Note",
             "description": "Short note proving authorization, e.g. a campaign name or link (FR-SRC-03)."
           },
+          "language": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SourceLanguage"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Spoken language, en or ar. Omitted: the default_language setting (FR-TRN-06)."
+          },
           "filename": {
             "type": "string",
             "maxLength": 500,
@@ -1779,6 +1884,17 @@
             "minLength": 1,
             "title": "Permission Note",
             "description": "Short note proving authorization, e.g. a campaign name or link (FR-SRC-03)."
+          },
+          "language": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SourceLanguage"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Spoken language, en or ar. Omitted: the default_language setting (FR-TRN-06)."
           },
           "url": {
             "type": "string",

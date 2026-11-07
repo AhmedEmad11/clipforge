@@ -30,8 +30,19 @@ export const LOW_CONFIDENCE = 0.5;
 /** A word stays "current" this long after it ends (covers short pauses between words). */
 export const GAP_GRACE_S = 0.6;
 
+/**
+ * Lowercase and strip everything but letters and digits. Arabic is also folded so a search
+ * typed without diacritics or with a different alef/yaa form still matches: harakat and marks
+ * are not letters (dropped above), tatweel is removed, alef variants become bare alef, and
+ * alef maqsura becomes yaa.
+ */
 export function normalizeText(s: string): string {
-  return s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
+  return s
+    .toLowerCase()
+    .replace(/[\u0622\u0623\u0625\u0671]/g, "\u0627")
+    .replace(/\u0649/g, "\u064A")
+    .replace(/[^\p{L}\p{N}]+/gu, "")
+    .replace(/\u0640/g, "");
 }
 
 /**

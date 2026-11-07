@@ -12,6 +12,7 @@ import { PERMISSION_LABELS, StatusBadge } from "@/components/videos/status-badge
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog } from "@/components/ui/dialog";
+import { LanguageSelect } from "@/components/videos/language-select";
 import { ApiError, describeApiError } from "@/lib/api/errors";
 import {
   deleteSource,
@@ -19,11 +20,13 @@ import {
   hasActiveStage,
   mediaUrl,
   retryStage,
+  setSourceLanguage,
   sourceKeys,
   sourceName,
   type SourceDetail,
 } from "@/lib/api/sources";
 import { formatBytes, formatDateTime, formatDuration, formatResolution } from "@/lib/format";
+import { LANGUAGE_LABELS, type SourceLanguage } from "@/lib/language";
 
 function Meta({ label, value }: { label: string; value: React.ReactNode }) {
   return (
@@ -39,6 +42,7 @@ export function SourceView({ id }: { id: string }) {
   const queryClient = useQueryClient();
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [retrying, setRetrying] = useState<string | null>(null);
+  const [pendingLanguage, setPendingLanguage] = useState<SourceLanguage | null>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
 
   const query = useQuery({
@@ -63,6 +67,22 @@ export function SourceView({ id }: { id: string }) {
     },
     onError: (err) => toast.error(describeApiError("Retry", err)),
     onSettled: () => setRetrying(null),
+  });
+
+  const changeLanguage = useMutation({
+    mutationFn: (language: SourceLanguage) => setSourceLanguage(id, language),
+    onSuccess: (data) => {
+      queryClient.setQueryData(sourceKeys.detail(id), data);
+      queryClient.invalidateQueries({ queryKey: sourceKeys.list() });
+      const retranscribing = data.stages.some((st) => st.stage === "transcribe");
+      toast.success(
+        retranscribing
+          ? `Language set to ${LANGUAGE_LABELS[data.language]}. Re-transcribing.`
+          : `Language set to ${LANGUAGE_LABELS[data.language]}.`,
+      );
+    },
+    onError: (err) => toast.error(describeApiError("Changing the language", err)),
+    onSettled: () => setPendingLanguage(null),
   });
 
   const remove = useMutation({
@@ -99,6 +119,15 @@ export function SourceView({ id }: { id: string }) {
 
   const s: SourceDetail = query.data;
   const name = sourceName(s);
+  const transcribeRun = s.stages.find((st) => st.stage === "transcribe");
+  const hasTranscript = transcribeRun?.status === "done";
+  const stageRunning = s.stages.some((st) => st.status === "running");
+  const onLanguageChange = (next: SourceLanguage) => {
+    if (next === s.language) return;
+    // A transcript exists or has been attempted: changing the language re-runs Transcribe.
+    if (transcribeRun && (hasTranscript || transcribeRun.status === "failed")) setPendingLanguage(next);
+    else changeLanguage.mutate(next);
+  };
   const hasVideo = !!s.file_path && s.status !== "uploading" && s.status !== "downloading";
 
   return (
@@ -127,6 +156,19 @@ export function SourceView({ id }: { id: string }) {
         <p className="text-sm">
           <strong>{PERMISSION_LABELS[s.permission_type]}:</strong> {s.permission_note}
         </p>
+        <div className="max-w-xs">
+          <LanguageSelect
+            idPrefix="source-language"
+            value={s.language}
+            disabled={changeLanguage.isPending || stageRunning}
+            onChange={onLanguageChange}
+          />
+          {stageRunning && (
+            <p className="text-muted-foreground mt-1 text-xs">
+              The language can be changed again when the running stage finishes.
+            </p>
+          )}
+        </div>
         {s.error && s.stages.every((st) => st.status !== "failed") && (
           <p role="alert" className="text-destructive text-sm">
             {s.error}
@@ -191,6 +233,32 @@ export function SourceView({ id }: { id: string }) {
           <StageList stages={s.stages} onRetry={(stage) => retry.mutate(stage)} retrying={retrying} />
         </CardContent>
       </Card>
+
+      <Dialog
+        open={pendingLanguage !== null}
+        onOpenChange={(open) => {
+          if (!open && !changeLanguage.isPending) setPendingLanguage(null);
+        }}
+        dismissible={!changeLanguage.isPending}
+        title={pendingLanguage ? `Re-transcribe in ${LANGUAGE_LABELS[pendingLanguage]}?` : "Re-transcribe?"}
+        description="The current transcript will be replaced."
+      >
+        <div className="flex justify-end gap-2">
+          <Button
+            variant="outline"
+            onClick={() => setPendingLanguage(null)}
+            disabled={changeLanguage.isPending}
+          >
+            Cancel
+          </Button>
+          <Button
+            onClick={() => pendingLanguage && changeLanguage.mutate(pendingLanguage)}
+            disabled={changeLanguage.isPending}
+          >
+            {changeLanguage.isPending ? "Starting..." : "Re-transcribe"}
+          </Button>
+        </div>
+      </Dialog>
 
       <Dialog
         open={confirmDelete}

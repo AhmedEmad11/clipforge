@@ -5,6 +5,7 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { isRtl, LANGUAGE_LABELS, type SourceLanguage } from "@/lib/language";
 import { describeApiError } from "@/lib/api/errors";
 import { fetchTranscript, sourceKeys, type StageRun, type Transcript } from "@/lib/api/sources";
 import {
@@ -64,13 +65,14 @@ const Segment = memo(function Segment({
     >
       <button
         type="button"
+        dir="ltr"
         data-ts={seg.first}
         aria-label={`Play from ${formatTimestamp(seg.start)}`}
         className="text-muted-foreground focus-visible:ring-ring rounded-sm text-right font-mono text-xs tabular-nums hover:underline focus-visible:ring-2 focus-visible:outline-none"
       >
         {formatTimestamp(seg.start)}
       </button>
-      <span>{nodes}</span>
+      <span dir="auto">{nodes}</span>
     </p>
   );
 });
@@ -219,12 +221,15 @@ export function TranscriptView({ transcript, videoRef }: { transcript: Transcrip
 
   // Words are not in the tab order (10k tab stops would be unusable). Tab reaches one
   // timestamp button per segment; arrow keys move between words, Enter/Space activates.
+  // In a right-to-left transcript the arrows follow the screen, so Left moves to the next word.
+  const rtl = isRtl(transcript.language);
   const onKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
     const t = e.target as HTMLElement;
     if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+    const forward = e.key === (rtl ? "ArrowLeft" : "ArrowRight");
     let index: number | null = null;
-    if (t.dataset.w != null) index = Number(t.dataset.w) + (e.key === "ArrowRight" ? 1 : -1);
-    else if (t.dataset.ts != null && e.key === "ArrowRight") index = Number(t.dataset.ts);
+    if (t.dataset.w != null) index = Number(t.dataset.w) + (forward ? 1 : -1);
+    else if (t.dataset.ts != null && forward) index = Number(t.dataset.ts);
     if (index == null) return;
     const el = wordEls.current[index];
     if (el) {
@@ -255,7 +260,8 @@ export function TranscriptView({ transcript, videoRef }: { transcript: Transcrip
   return (
     <div className="space-y-3">
       <p className="text-muted-foreground text-xs">
-        Language: {transcript.language ?? "unknown"} · Model: {transcript.model ?? "unknown"}
+        Language: {LANGUAGE_LABELS[transcript.language as SourceLanguage] ?? transcript.language} · Model:{" "}
+        {transcript.model ?? "unknown"}
       </p>
       <div className="flex flex-wrap items-center gap-2">
         <Input
@@ -309,6 +315,8 @@ export function TranscriptView({ transcript, videoRef }: { transcript: Transcrip
         ref={containerRef}
         role="region"
         aria-label="Transcript"
+        dir={rtl ? "rtl" : "ltr"}
+        lang={transcript.language}
         className="max-h-[60vh] space-y-1 overflow-y-auto rounded-md border p-2"
         onClick={onClick}
         onKeyDown={onKeyDown}
