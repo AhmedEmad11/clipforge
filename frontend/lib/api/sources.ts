@@ -1,5 +1,6 @@
 import type { components } from "./schema";
 import { api } from "./client";
+import { API_BASE_URL } from "./config";
 import { requestError } from "./errors";
 
 export type SourceSummary = components["schemas"]["SourceSummary"];
@@ -8,12 +9,14 @@ export type StageRun = components["schemas"]["StageRunOut"];
 export type PermissionType = components["schemas"]["PermissionType"];
 export type UploadCreate = components["schemas"]["UploadCreate"];
 export type UrlSourceCreate = components["schemas"]["UrlSourceCreate"];
+export type Transcript = components["schemas"]["TranscriptOut"];
 export type UploadState = components["schemas"]["UploadState"];
 
 export const sourceKeys = {
   all: ["sources"] as const,
   list: () => ["sources", "list"] as const,
   detail: (id: string) => ["sources", "detail", id] as const,
+  transcript: (id: string, version: string | null) => ["sources", "transcript", id, version] as const,
 };
 
 type Result<T> = { data?: T; error?: unknown; response: Response };
@@ -29,6 +32,16 @@ export async function fetchSources() {
 
 export async function fetchSource(id: string) {
   return unwrap(await api.GET("/api/sources/{source_id}", { params: { path: { source_id: id } } }));
+}
+
+export async function fetchTranscript(id: string) {
+  return unwrap(
+    await api.GET("/api/sources/{source_id}/transcript", { params: { path: { source_id: id } } }),
+  );
+}
+
+export function mediaUrl(id: string): string {
+  return `${API_BASE_URL}/api/sources/${id}/media`;
 }
 
 export async function createUpload(body: UploadCreate) {

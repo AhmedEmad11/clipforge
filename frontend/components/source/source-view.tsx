@@ -3,10 +3,11 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { StageList } from "@/components/source/stage-list";
+import { TranscriptPanel } from "@/components/source/transcript-viewer";
 import { PERMISSION_LABELS, StatusBadge } from "@/components/videos/status-badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -16,6 +17,7 @@ import {
   deleteSource,
   fetchSource,
   hasActiveStage,
+  mediaUrl,
   retryStage,
   sourceKeys,
   sourceName,
@@ -37,6 +39,7 @@ export function SourceView({ id }: { id: string }) {
   const queryClient = useQueryClient();
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [retrying, setRetrying] = useState<string | null>(null);
+  const videoRef = useRef<HTMLVideoElement>(null);
 
   const query = useQuery({
     queryKey: sourceKeys.detail(id),
@@ -96,9 +99,10 @@ export function SourceView({ id }: { id: string }) {
 
   const s: SourceDetail = query.data;
   const name = sourceName(s);
+  const hasVideo = !!s.file_path && s.status !== "uploading" && s.status !== "downloading";
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6">
+    <div className={hasVideo ? "mx-auto max-w-6xl space-y-6" : "mx-auto max-w-3xl space-y-6"}>
       <div className="space-y-2">
         <Link href="/videos" className="text-muted-foreground text-sm hover:underline">
           ← Videos
@@ -129,6 +133,26 @@ export function SourceView({ id }: { id: string }) {
           </p>
         )}
       </div>
+
+      {hasVideo && (
+        <div className="grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+          <div className="lg:sticky lg:top-4 lg:self-start">
+            <video
+              ref={videoRef}
+              src={mediaUrl(s.id)}
+              controls
+              preload="metadata"
+              aria-label="Video player"
+              className="aspect-video w-full rounded-md bg-black"
+            />
+          </div>
+          <TranscriptPanel
+            sourceId={s.id}
+            stage={s.stages.find((st) => st.stage === "transcribe")}
+            videoRef={videoRef}
+          />
+        </div>
+      )}
 
       <Card>
         <CardHeader>
