@@ -8,6 +8,7 @@
 | Related docs | `PLAN.md`, `AGENTS.md` |
 
 **Changelog**
+- 0.7 (2026-11-08): Arabic deferred. The owner judged Arabic transcripts from `large-v3-turbo` unusable and chose to focus the MVP on English. The language field, inbox `ar/`/`en/` folders, re-transcription and the RTL transcript viewer stay as built, but Arabic transcript quality, Arabic highlight prompts and Arabic captions (FR-RND-12) are out of MVP scope (§8, §9).
 - 0.6 (2026-11-07): Source language is chosen, not detected. Arabic and English are supported (§2.4). FR-TRN-06 rewritten: the language is picked per source and passed to Whisper, with no auto-detect and no English-only check (`require_english` and `language_reject_probability` removed, `default_language` added). New FR-SRC-10 (inbox `ar/` and `en/` language folders) and FR-TRN-07 (change the language and re-transcribe). Arabic RTL captions moved from "later" to FR-RND-12. Accepted Arabic accuracy trade-off with `large-v3-turbo` (§9).
 - 0.5 (2026-11-07): Phase 2 backend. FR-TRN-06 rejects confidently non-English audio (setting `require_english`, default on). Transcription runs on the `gpu` queue, `condition_on_previous_text` is off, and Ollama is asked to unload its models before Whisper loads on CUDA (FR-HLT-13). Models cache in `~/ClipForge/models` (ADR 0006).
 - 0.4 (2026-11-07): Added the inbox folder (FR-SRC-07..09) and the output folder for kept clips (FR-REV-09). Media storage moves to a host folder so inbox files are moved, not copied.
@@ -168,7 +169,7 @@ Priority: **M** = must (MVP), **S** = should (MVP if time allows), **C** = could
 | FR-RND-09 | Re-cutting a clip creates a new **version**. Earlier versions are kept until the owner deletes them. | M |
 | FR-RND-10 | A thumbnail or cover image is generated from a selectable frame. | S |
 | FR-RND-11 | Caption fonts are bundled with the app and open-licensed (OFL). System fonts are not used. | M |
-| FR-RND-12 | **Arabic captions.** Clips from Arabic sources get Arabic burned-in captions: right-to-left text with correct letter shaping, rendered with a bundled OFL Arabic-capable font (FR-RND-11). The caption presets (FR-RND-05) must work for both scripts, and English words inside Arabic text keep their reading order. Not built until Phase 4. | M |
+| FR-RND-12 | **Arabic captions.** Clips from Arabic sources get Arabic burned-in captions: right-to-left text with correct letter shaping, rendered with a bundled OFL Arabic-capable font (FR-RND-11). The caption presets (FR-RND-05) must work for both scripts, and English words inside Arabic text keep their reading order. **Deferred (2026-11-08): not in the MVP; see §8.** | Later |
 
 ### 4.5 Review (FR-REV)
 
@@ -282,6 +283,7 @@ All tables have `created_at` and `updated_at`. Times are stored in UTC.
 - Duplicate-post warning.
 - YouTube Data API view fetching.
 - Official API publishing with an approval gate.
+- Usable Arabic support: a better Arabic Whisper model (e.g. `large-v3` or an Egyptian-Arabic fine-tune), Arabic-aware highlight prompts, and Arabic RTL captions (FR-RND-12).
 
 ---
 
@@ -304,6 +306,7 @@ All tables have `created_at` and `updated_at`. Times are stored in UTC.
 | Language source | From the inbox `ar/` or `en/` folder (FR-SRC-10) or the form; default English; changeable later with re-transcription (FR-TRN-07) | 2026-11-07 |
 | Whisper model for Arabic | Keep `large-v3-turbo` for now. The owner accepted lower Arabic accuracy to avoid the 3.1 GB `large-v3` download; revisit later | 2026-11-07 |
 | Arabic captions | Arabic sources get Arabic RTL captions with an Arabic font (FR-RND-12) | 2026-11-07 |
+| MVP language focus | English only. Arabic transcripts from `large-v3-turbo` were unusable on a real clip; Arabic quality, prompts and captions are deferred to §8. Already-built language plumbing stays | 2026-11-08 |
 | Folders | Inbox with permission subfolders, move on import, output folder for kept clips; upload and URL kept | 2026-11-07 |
 
 **Still open:** none.

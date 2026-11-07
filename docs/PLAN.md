@@ -48,7 +48,9 @@ Personal tool that turns long-form videos into short vertical clips ready for re
 - Optional diarization behind a flag (FR-TRN-05). Can slip to Phase 6.
 - Tests: timestamp parsing, and a small fixture audio file transcribed end to end (marked slow).
 
-**Exit criteria:** a 60-minute English source (and an Arabic one, with lower expected accuracy on `large-v3-turbo`) produces an accurate, browsable transcript with word timing.
+**Exit criteria:** a 60-minute English source produces an accurate, browsable transcript with word timing.
+
+**Status (2026-11-08): done.** On the RTX 3060 a 60-minute source transcribes in about 3.3 minutes; the owner confirmed a real English video's transcript is good. Arabic was tried and found unusable with `large-v3-turbo`; it is deferred (SRS §8, §9).
 
 ---
 
@@ -56,7 +58,7 @@ Personal tool that turns long-form videos into short vertical clips ready for re
 
 - LLM provider interface and the Ollama/Gemma adapter with configurable URL and model (FR-HLT-09).
 - Versioned prompt templates in `backend/app/prompts/` and one JSON schema for candidates, shared by Gemma and the Claude import (FR-HLT-07/08).
-- Prompts and the candidate schema must handle Arabic transcripts: Arabic text, right-to-left, mixed with English words (FR-TRN-06). Test with an Arabic fixture and a mocked LLM.
+- English transcripts only for now; Arabic-aware prompts are deferred (SRS §8).
 - Windowing of the transcript with overlap, then candidate proposal per window (FR-HLT-01).
 - Boundary snapping and length enforcement (FR-HLT-02/03).
 - Signal features: loudness peaks and speech rate. Combined score with configurable weights (FR-HLT-04).
@@ -76,7 +78,7 @@ Build in this order, with a test clip after each step:
 1. Frame-accurate cut plus loudness normalization (FR-RND-01/07).
 2. `fit-blur` layout. It is simple and always works, so it is the safe fallback.
 3. `auto-crop` with MediaPipe face tracking, smoothing (e.g. an exponential moving average plus a dead-zone) and center-crop fallback (FR-RND-02).
-4. ASS caption generator from word timestamps, with 3 style presets, bundled OFL fonts and automatic style variation per batch (FR-RND-04/05/11). **Arabic RTL captions are required (FR-RND-12):** Arabic sources get right-to-left captions with correct shaping and a bundled OFL Arabic-capable font; add a snapshot test with Arabic text and check that libass shapes it.
+4. ASS caption generator from word timestamps, with 3 style presets, bundled OFL fonts and automatic style variation per batch (FR-RND-04/05/11). Arabic RTL captions (FR-RND-12) are deferred (SRS §8).
 5. Hook overlay (FR-RND-06).
 6. Export presets and per-platform duration warnings (FR-RND-08).
 7. Clip versioning on re-render (FR-RND-09). Thumbnail (FR-RND-10).
