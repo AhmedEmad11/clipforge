@@ -2,12 +2,13 @@
 
 | Field | Value |
 |---|---|
-| Version | 0.2 |
+| Version | 0.3 |
 | Owner | Ahmed Emad Mahfouz |
 | Status | Approved scope (2026-11-07) |
 | Related docs | `PLAN.md`, `AGENTS.md` |
 
 **Changelog**
+- 0.3 (2026-11-07): Default Whisper model changed to `large-v3-turbo` (smaller download, faster, less VRAM). GPU worker uses CUDA libraries from pip on the shared Python image (ADR 0003). `.wslconfig` memory increase confirmed.
 - 0.2 (2026-11-07): Scope reduced. Campaigns, earnings, analytics, post metadata, social accounts and login removed. Added local Gemma highlight detection plus manual Claude import, automatic rendering before review, and a video/clip log with manual post links. Open questions replaced by resolved decisions (§9).
 - 0.1: Initial draft.
 
@@ -120,7 +121,7 @@ Priority: **M** = must (MVP), **S** = should (MVP if time allows), **C** = could
 | ID | Requirement | Priority |
 |---|---|---|
 | FR-TRN-01 | Audio is extracted to 16 kHz mono WAV. | M |
-| FR-TRN-02 | faster-whisper transcribes with **word-level timestamps**. The model and device are configurable. Default: `large-v3` on GPU, with CPU fallback to `small`. | M |
+| FR-TRN-02 | faster-whisper transcribes with **word-level timestamps**. The model and device are configurable. Default: `large-v3-turbo` on GPU, with CPU fallback to `small`. `large-v3` can be selected for better non-English accuracy. | M |
 | FR-TRN-03 | Voice activity detection (VAD) filtering is on by default to reduce hallucinated text during silence. | M |
 | FR-TRN-04 | The transcript is stored as segments and words (start, end, text, confidence) and shown in the UI, synced to the video player: clicking a word seeks the video. | M |
 | FR-TRN-05 | Speaker diarization (pyannote) is optional and gated behind a config flag and a Hugging Face token. | S |
@@ -280,7 +281,8 @@ All tables have `created_at` and `updated_at`. Times are stored in UTC.
 | Decision | Choice | Date |
 |---|---|---|
 | LLM | Local `gemma4:12b` via Ollama on the host, plus manual Claude import (no paid API) | 2026-11-07 |
-| GPU | RTX 3060 12 GB, Whisper `large-v3` | 2026-11-07 |
+| GPU | RTX 3060 12 GB, Whisper `large-v3-turbo`; CUDA libs via pip, no CUDA base image (ADR 0003) | 2026-11-07 |
+| WSL memory | `.wslconfig` raised to 12 GB with mirrored networking; verified | 2026-11-07 |
 | Review flow | Auto-render every candidate, then review | 2026-11-07 |
 | Links | Many per clip, tagged by platform, entered manually | 2026-11-07 |
 | Log fields | Status, posted date, notes | 2026-11-07 |
@@ -290,5 +292,4 @@ All tables have `created_at` and `updated_at`. Times are stored in UTC.
 | Fonts | Bundled, open-licensed (OFL) | 2026-11-07 |
 | Tooling | git, `docs/` folder, pnpm, uv | 2026-11-07 |
 
-**Still open:**
-1. WSL/Docker memory is about 8 GB now. The owner asked to raise it to 12–16 GB in `.wslconfig`. Confirm it is done before Phase 2 (Whisper `large-v3`) and Phase 3 (Gemma).
+**Still open:** none.

@@ -42,7 +42,7 @@ Personal tool that turns long-form videos into short vertical clips ready for re
 ## Phase 2 — Transcription (≈ 3 days)
 
 - Audio extraction stage (FR-TRN-01).
-- faster-whisper stage with word timestamps and VAD. Default `large-v3` on GPU, CPU fallback `small` (FR-TRN-02/03/06).
+- faster-whisper stage with word timestamps and VAD. Default `large-v3-turbo` on GPU, CPU fallback `small` (FR-TRN-02/03/06).
 - Store segments and words. Transcript viewer synced to the video player: clicking a word seeks the video (FR-TRN-04).
 - Optional diarization behind a flag (FR-TRN-05). Can slip to Phase 6.
 - Tests: timestamp parsing, and a small fixture audio file transcribed end to end (marked slow).
@@ -143,7 +143,7 @@ These estimates assume part-time work with a coding agent. Re-estimate after M1.
 | Reframing looks jittery or crops the wrong person | `fit-blur` fallback, smoothing plus dead-zone, a manual layout override per clip |
 | Gemma picks weak moments | Manual Claude import path, signal-based scoring, agreement bonus, versioned prompts |
 | GPU memory contention (Whisper vs Gemma on 12 GB) | Stages run sequentially (FR-HLT-13); the worker holds one GPU stage at a time |
-| WSL/Docker memory too low for `large-v3` | Raise `.wslconfig` memory to 12–16 GB (SRS §9) |
+| WSL/Docker memory too low for Whisper + Gemma | `.wslconfig` raised to 12 GB (done 2026-11-07, SRS §9) |
 | CPU transcription is slow | CPU fallback model `small`, GPU profile, process overnight |
 | Template-looking output gets less reach | Built-in style variation (FR-RND-05), with each hook written for that clip |
 | Scope creep into a SaaS or tracker | Single-user only. Everything else is in SRS §8 and unscheduled. |
@@ -152,4 +152,4 @@ These estimates assume part-time work with a coding agent. Re-estimate after M1.
 
 ## Before starting Phase 0
 
-Confirm the `.wslconfig` memory increase (SRS §9). All other questions are resolved.
+Done: `.wslconfig` memory increase confirmed on 2026-11-07. Phase 0 exit criteria passed on 2026-11-07.
