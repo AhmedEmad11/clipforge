@@ -26,3 +26,17 @@ def test_version_none_when_missing(monkeypatch: pytest.MonkeyPatch) -> None:
 
     monkeypatch.setattr(subprocess, "run", boom)
     assert ffmpeg.ffmpeg_version() is None
+
+
+def test_nfr_u2_ffprobe_error_hides_container_path(monkeypatch: pytest.MonkeyPatch) -> None:
+    path = "/data/media/sources/abc/original.mp4"
+
+    def fake_run(*_args: object, **_kwargs: object) -> subprocess.CompletedProcess[str]:
+        return subprocess.CompletedProcess(
+            args=[], returncode=1, stdout="", stderr=f"{path}: Invalid data found\n"
+        )
+
+    monkeypatch.setattr(subprocess, "run", fake_run)
+    with pytest.raises(ffmpeg.MediaToolError) as excinfo:
+        ffmpeg.run_ffprobe(path)
+    assert str(excinfo.value) == "ffprobe could not read the file: Invalid data found"

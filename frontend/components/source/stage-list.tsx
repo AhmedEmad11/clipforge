@@ -72,7 +72,13 @@ export function StageList({ stages, onRetry, retrying = null }: StageListProps) 
                 role="alert"
                 className="border-destructive/50 bg-destructive/10 text-destructive rounded-md border p-2 text-sm"
               >
-                <strong>{label} failed:</strong> {s.error}
+                {s.error.startsWith(`${label} failed`) ? (
+                  s.error
+                ) : (
+                  <>
+                    <strong>{label} failed:</strong> {s.error}
+                  </>
+                )}
               </p>
             )}
           </li>

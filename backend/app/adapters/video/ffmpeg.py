@@ -51,6 +51,8 @@ def run_ffprobe(path: str | Path, timeout: float = 120) -> dict[str, Any]:
         raise MediaToolError(f"ffprobe timed out after {timeout:.0f}s") from exc
     if result.returncode != 0:
         detail = (result.stderr.strip().splitlines() or ["unknown error"])[-1]
+        # ffprobe prefixes errors with the container path, which means nothing to the owner.
+        detail = detail.replace(f"{path}: ", "").replace(str(path), "the file")
         raise MediaToolError(f"ffprobe could not read the file: {detail}")
     try:
         data = json.loads(result.stdout)
