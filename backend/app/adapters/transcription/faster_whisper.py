@@ -1,6 +1,7 @@
 """faster-whisper engine (FR-TRN-02/03). The library lives in the `gpu` extra and is only
 imported when a job actually transcribes, so the API, CPU worker and host tests never need it."""
 
+import wave
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
@@ -35,6 +36,29 @@ def _convert(segments: Any) -> Iterator[RawSegment]:
         )
 
 
+WHISPER_SAMPLE_RATE = 16_000
+
+
+def load_whisper_wav(path: Path) -> Any:
+    """Read the extract_audio WAV (16 kHz mono s16le) into the float32 array Whisper takes.
+
+    faster-whisper would otherwise decode the file with PyAV, and its call breaks on
+    PyAV >= 16 (`metadata_errors` was removed). The audio is already in Whisper's format,
+    so a plain WAV read is all that is needed.
+    """
+    import numpy as np  # ships with the gpu extra (ctranslate2 needs it)
+
+    with wave.open(str(path), "rb") as wav:
+        fmt = (wav.getnchannels(), wav.getsampwidth(), wav.getframerate())
+        if fmt != (1, 2, WHISPER_SAMPLE_RATE):
+            raise ValueError(
+                f"expected 16 kHz mono 16-bit WAV, got {fmt[2]} Hz, {fmt[0]} channel(s), "
+                f"{fmt[1] * 8}-bit; re-run the extract_audio stage"
+            )
+        frames = wav.readframes(wav.getnframes())
+    return np.frombuffer(frames, dtype="<i2").astype(np.float32) / 32768.0
+
+
 class FasterWhisperEngine:
     def __init__(self, settings: Settings) -> None:
         self._settings = settings
@@ -64,7 +88,7 @@ class FasterWhisperEngine:
             download_root=str(Path(s.models_dir) / "whisper"),
         )
         segments, info = model.transcribe(
-            str(audio_path),
+            load_whisper_wav(audio_path),
             beam_size=s.whisper_beam_size,
             word_timestamps=True,
             vad_filter=s.whisper_vad,
