@@ -1,4 +1,6 @@
 from app.models.app_meta import AppMeta
 from app.models.base import Base, TimestampMixin
+from app.models.source import Source
+from app.models.stage_run import StageRun
 
-__all__ = ["AppMeta", "Base", "TimestampMixin"]
+__all__ = ["AppMeta", "Base", "Source", "StageRun", "TimestampMixin"]
