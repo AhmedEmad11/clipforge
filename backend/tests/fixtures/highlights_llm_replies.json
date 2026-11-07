@@ -1,0 +1,87 @@
+[
+ {
+  "candidates": [
+   {
+    "start_word": 6,
+    "end_word": 35,
+    "title": "A",
+    "hook": "hook A",
+    "reason": "reason A",
+    "hook_strength": 9,
+    "self_contained": 8,
+    "payoff": 8,
+    "surprise": 7
+   },
+   {
+    "start_word": 60,
+    "end_word": 61,
+    "title": "B short",
+    "hook": "hook B short",
+    "reason": "reason B short",
+    "hook_strength": 6,
+    "self_contained": 6,
+    "payoff": 6,
+    "surprise": 6
+   },
+   {
+    "start_word": 150,
+    "end_word": 170,
+    "title": "C outside window",
+    "hook": "hook C outside window",
+    "reason": "reason C outside window",
+    "hook_strength": 9,
+    "self_contained": 9,
+    "payoff": 9,
+    "surprise": 9
+   },
+   {
+    "start_word": 0,
+    "end_word": 119,
+    "title": "D too long",
+    "hook": "hook D too long",
+    "reason": "reason D too long",
+    "hook_strength": 5,
+    "self_contained": 5,
+    "payoff": 5,
+    "surprise": 5
+   }
+  ]
+ },
+ {
+  "candidates": [
+   {
+    "start_word": 100,
+    "end_word": 130,
+    "title": "E",
+    "hook": "hook E",
+    "reason": "reason E",
+    "hook_strength": 8,
+    "self_contained": 8,
+    "payoff": 7,
+    "surprise": 6
+   },
+   {
+    "start_word": 102,
+    "end_word": 150,
+    "title": "F overlaps E",
+    "hook": "hook F overlaps E",
+    "reason": "reason F overlaps E",
+    "hook_strength": 6,
+    "self_contained": 6,
+    "payoff": 6,
+    "surprise": 6
+   },
+   {
+    "start_word": 200,
+    "end_word": 215,
+    "title": "G",
+    "hook": "hook G",
+    "reason": "reason G",
+    "hook_strength": 7,
+    "self_contained": 7,
+    "payoff": 7,
+    "surprise": 7
+   }
+  ]
+ }
+]
