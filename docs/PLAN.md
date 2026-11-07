@@ -13,7 +13,7 @@ Personal tool that turns long-form videos into short vertical clips ready for re
 **Goal:** an empty but production-shaped skeleton that boots with one command.
 
 - Monorepo layout (see `AGENTS.md` §4): `backend/`, `frontend/`, `docs/`, `infra/`.
-- `docker-compose.yml` with services `api`, `worker`, `postgres`, `redis`, `frontend`, and a `worker-gpu` profile using the nvidia runtime. Ollama runs on the host. Containers reach it through `host.docker.internal` with `extra_hosts: host-gateway`.
+- `docker-compose.yml` with services `api`, `worker`, `postgres`, `redis`, `frontend`, and a `worker-gpu` service using the nvidia runtime (started by `make up` since Phase 2; remove its `deploy` block to run Whisper on CPU). Ollama runs on the host. Containers reach it through `host.docker.internal` with `extra_hosts: host-gateway`.
 - Backend: FastAPI app factory, settings via `pydantic-settings`, SQLAlchemy 2.0 with Alembic, structlog logging.
 - Health endpoint reporting db, redis and Ollama reachability.
 - Worker: RQ worker image with ffmpeg installed and a no-op job round trip.

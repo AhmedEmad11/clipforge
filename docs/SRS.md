@@ -8,6 +8,7 @@
 | Related docs | `PLAN.md`, `AGENTS.md` |
 
 **Changelog**
+- 0.5 (2026-11-07): Phase 2 backend. FR-TRN-06 rejects confidently non-English audio (setting `require_english`, default on). Transcription runs on the `gpu` queue, `condition_on_previous_text` is off, and Ollama is asked to unload its models before Whisper loads on CUDA (FR-HLT-13). Models cache in `~/ClipForge/models` (ADR 0006).
 - 0.4 (2026-11-07): Added the inbox folder (FR-SRC-07..09) and the output folder for kept clips (FR-REV-09). Media storage moves to a host folder so inbox files are moved, not copied.
 - 0.3 (2026-11-07): Default Whisper model changed to `large-v3-turbo` (smaller download, faster, less VRAM). GPU worker uses CUDA libraries from pip on the shared Python image (ADR 0003). `.wslconfig` memory increase confirmed.
 - 0.2 (2026-11-07): Scope reduced. Campaigns, earnings, analytics, post metadata, social accounts and login removed. Added local Gemma highlight detection plus manual Claude import, automatic rendering before review, and a video/clip log with manual post links. Open questions replaced by resolved decisions (§9).

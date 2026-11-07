@@ -7,7 +7,7 @@ HAS_FRONTEND := $(wildcard frontend/package.json)
 .PHONY: up down logs migrate lint fmt test test-slow api-types
 
 up:
-	mkdir -p $(CLIPFORGE_HOST_DIR)/media $(CLIPFORGE_HOST_DIR)/output \
+	mkdir -p $(CLIPFORGE_HOST_DIR)/media $(CLIPFORGE_HOST_DIR)/output $(CLIPFORGE_HOST_DIR)/models \
 		$(CLIPFORGE_HOST_DIR)/inbox/own $(CLIPFORGE_HOST_DIR)/inbox/campaign $(CLIPFORGE_HOST_DIR)/inbox/other
 	$(COMPOSE) up -d --build
 

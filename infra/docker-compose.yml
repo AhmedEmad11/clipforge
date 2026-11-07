@@ -10,6 +10,11 @@ x-backend-env: &backend-env
   CLIPFORGE_MEDIA_DIR: /data/media
   CLIPFORGE_INBOX_DIR: /data/inbox
   CLIPFORGE_OUTPUT_DIR: /data/output
+  CLIPFORGE_MODELS_DIR: /data/models
+  CLIPFORGE_WHISPER_DEVICE: ${CLIPFORGE_WHISPER_DEVICE:-auto}
+  CLIPFORGE_WHISPER_MODEL: ${CLIPFORGE_WHISPER_MODEL:-large-v3-turbo}
+  CLIPFORGE_WHISPER_CPU_MODEL: ${CLIPFORGE_WHISPER_CPU_MODEL:-small}
+  CLIPFORGE_REQUIRE_ENGLISH: ${CLIPFORGE_REQUIRE_ENGLISH:-true}
   CLIPFORGE_INBOX_HOST_HINT: ${CLIPFORGE_INBOX_HOST_HINT:-~/ClipForge/inbox}
   # Containers run as the host user, whose HOME does not exist in the image.
   HOME: /tmp
@@ -109,13 +114,16 @@ services:
     depends_on: *backend-deps
     restart: unless-stopped
 
+  # Runs the `gpu` queue (transcription). Without an NVIDIA GPU, delete the `deploy` block below:
+  # CLIPFORGE_WHISPER_DEVICE=auto then falls back to the CPU model (see README).
   worker-gpu:
-    profiles: [gpu]
     build:
       context: ../backend
       dockerfile: ../infra/docker/worker-gpu.Dockerfile
-    command: ["rq", "worker", "gpu", "--url", "redis://redis:6379/0"]
-    environment: *backend-env
+    command: ["rq", "worker", "gpu", "--with-scheduler", "--url", "redis://redis:6379/0"]
+    environment:
+      <<: *backend-env
+      HF_HOME: /data/models/hf
     extra_hosts: *host-gateway
     user: *user
     volumes: *data-volumes
@@ -123,7 +131,6 @@ services:
       resources: *gpu
     depends_on: *backend-deps
     restart: unless-stopped
-
 
   frontend:
     build:
