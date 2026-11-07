@@ -1,9 +1,15 @@
 """Single wrapper around the ffmpeg CLI. Always argument lists, never shell strings."""
 
+import contextlib
 import json
+import re
 import subprocess
+import time
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
+
+_PROGRESS_KV = re.compile(r"^[a-z_0-9]+=")
 
 
 def build_version_args() -> list[str]:
@@ -61,3 +67,88 @@ def run_ffprobe(path: str | Path, timeout: float = 120) -> dict[str, Any]:
     if not isinstance(data, dict):
         raise MediaToolError("ffprobe returned an unexpected document")
     return data
+
+
+def build_extract_audio_args(src: str | Path, dst: str | Path) -> list[str]:
+    """16 kHz mono 16-bit PCM WAV (FR-TRN-01). `-f wav` lets dst carry a temp name."""
+    return [
+        "ffmpeg",
+        "-hide_banner",
+        "-nostdin",
+        "-y",
+        "-v",
+        "error",
+        "-i",
+        str(src),
+        "-map",
+        "0:a:0",
+        "-vn",
+        "-ac",
+        "1",
+        "-ar",
+        "16000",
+        "-c:a",
+        "pcm_s16le",
+        "-f",
+        "wav",
+        "-progress",
+        "pipe:1",
+        "-nostats",
+        str(dst),
+    ]
+
+
+def parse_progress_line(line: str, duration_s: float | None) -> float | None:
+    """Fraction done from an `out_time_us=` line of `-progress` output, else None."""
+    key, _, value = line.strip().partition("=")
+    if key not in ("out_time_us", "out_time_ms") or not duration_s or duration_s <= 0:
+        return None
+    try:
+        # ffmpeg reports both keys in microseconds despite the name of out_time_ms.
+        seconds = int(value) / 1_000_000
+    except ValueError:
+        return None
+    return min(1.0, max(0.0, seconds / duration_s))
+
+
+def run_extract_audio(
+    src: str | Path,
+    dst: str | Path,
+    *,
+    duration_s: float | None = None,
+    on_progress: Callable[[float], None] | None = None,
+    timeout: float = 3600,
+) -> None:
+    """Extract the first audio stream to `dst`. Raises MediaToolError on any failure."""
+    try:
+        proc = subprocess.Popen(  # noqa: S603
+            build_extract_audio_args(src, dst),
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+        )
+    except OSError as exc:  # FileNotFoundError, or PermissionError when PATH has a bad entry
+        raise MediaToolError("ffmpeg is not installed on this worker") from exc
+    deadline = time.monotonic() + timeout
+    errors: list[str] = []
+    assert proc.stdout is not None  # noqa: S101 - PIPE was requested above
+    try:
+        for line in proc.stdout:
+            if time.monotonic() > deadline:
+                proc.kill()
+                raise MediaToolError(f"ffmpeg timed out after {timeout:.0f}s")
+            fraction = parse_progress_line(line, duration_s)
+            if fraction is not None:
+                if on_progress:
+                    on_progress(fraction)
+            elif line.strip() and not _PROGRESS_KV.match(line):
+                errors.append(line.strip())
+        returncode = proc.wait(timeout=30)
+    except BaseException:
+        with contextlib.suppress(OSError):
+            proc.kill()
+        proc.wait()
+        raise
+    if returncode != 0:
+        detail = (errors or ["unknown error"])[-1].replace(str(src), "the file")
+        raise MediaToolError(f"ffmpeg could not extract the audio: {detail}")
