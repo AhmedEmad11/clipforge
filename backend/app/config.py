@@ -17,6 +17,18 @@ class Settings(BaseSettings):
     media_dir: str = "/data/media"
     cors_origins: list[str] = ["http://localhost:3000"]
 
+    # Sources (FR-SRC-01/02, NFR-S3)
+    max_source_bytes: int = 10 * 1024**3
+    upload_chunk_bytes: int = 8 * 1024**2
+    max_chunk_bytes: int = 64 * 1024**2
+    allow_private_urls: bool = False  # tests only: lets the downloader reach localhost
+
+    # Pipeline (NFR-R2)
+    queue_prefix: str = ""  # tests use a unique prefix so they never share queues with workers
+    retry_backoff_scale: float = 1.0  # multiplies every retry delay; 0 retries immediately
+    download_timeout_s: int = 4 * 3600
+    probe_timeout_s: int = 300
+
 
 @lru_cache
 def get_settings() -> Settings:

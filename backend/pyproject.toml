@@ -15,6 +15,7 @@ dependencies = [
     "rq>=2.0",
     "httpx>=0.28",
     "structlog>=24.4",
+    "yt-dlp>=2026.10.26",
 ]
 
 [dependency-groups]
