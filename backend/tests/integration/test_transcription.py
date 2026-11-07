@@ -104,7 +104,13 @@ def _process(client: TestClient, tiny_mp4: bytes) -> tuple[str, dict[str, Any]]:
 def test_pipeline_chain_persists_transcript(client: TestClient, tiny_mp4: bytes) -> None:
     sid, detail = _process(client, tiny_mp4)
     assert detail["status"] == "ready"
-    assert [s["stage"] for s in detail["stages"]] == ["probe", "extract_audio", "transcribe"]
+    assert [s["stage"] for s in detail["stages"]] == [
+        "probe",
+        "extract_audio",
+        "transcribe",
+        "analyze_audio",
+        "detect_highlights",
+    ]
     assert all(s["status"] == "done" for s in detail["stages"])
     assert detail["language"] == "en"
     out = stage(detail, "transcribe")["output_ref"]

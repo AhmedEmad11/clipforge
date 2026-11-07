@@ -13,14 +13,19 @@ def _noop(_ctx: object) -> dict[str, object]:
 
 def test_real_registry_order() -> None:
     registry = build_registry(Settings())
-    assert registry.stages_for("url") == ["download", "probe", "extract_audio", "transcribe"]
-    assert registry.stages_for("upload") == ["probe", "extract_audio", "transcribe"]
-    assert registry.stages_for("inbox") == ["probe", "extract_audio", "transcribe"]
+    tail = ["extract_audio", "transcribe", "analyze_audio", "detect_highlights"]
+    assert registry.stages_for("url") == ["download", "probe", *tail]
+    assert registry.stages_for("upload") == ["probe", *tail]
+    assert registry.stages_for("inbox") == ["probe", *tail]
     assert registry.order_index("download") < registry.order_index("probe")
     assert registry.order_index("extract_audio") < registry.order_index("transcribe")
     assert registry.get("probe").next == ("extract_audio",)
     assert registry.get("extract_audio").next == ("transcribe",)
-    assert registry.get("transcribe").next == ()  # Phase 3 appends detect_highlights
+    assert registry.get("transcribe").next == ("analyze_audio",)
+    assert registry.get("analyze_audio").next == ("detect_highlights",)
+    assert registry.get("analyze_audio").queue == "default"
+    assert registry.get("detect_highlights").next == ()
+    assert registry.get("detect_highlights").queue == "gpu"  # never overlaps Whisper (FR-HLT-13)
     assert registry.get("transcribe").queue == "gpu"
     assert registry.get("transcribe").max_attempts == 2
     assert registry.get("extract_audio").queue == "default"
