@@ -25,6 +25,19 @@ curl -X POST localhost:8000/api/jobs/ping -H 'content-type: application/json' -d
 curl localhost:8000/api/jobs/<job_id>
 ```
 
+## Folders: inbox, media, output
+`make up` creates `~/ClipForge/` (override with `CLIPFORGE_HOST_DIR`) and bind-mounts it into the containers, which run as your user (`CLIPFORGE_UID`/`CLIPFORGE_GID`, default 1000):
+
+| Folder | Purpose |
+|---|---|
+| `~/ClipForge/inbox/` | Drop videos here. Files are imported once they stop changing, then moved into `media/` (FR-SRC-07, FR-SRC-09). |
+| `~/ClipForge/media/` | App storage for sources (`sources/<id>/...`). Do not edit by hand. |
+| `~/ClipForge/output/` | Kept clips are copied here. |
+
+Inbox subfolders set the permission (FR-SRC-08): `inbox/own/` is your own content, `inbox/campaign/<name>/` is campaign or creator permission with note `<name>`, `inbox/other/<note>/` is `other` with note `<note>`. Files anywhere else are listed on the Videos page as "Needs permission" until you set one. Unsupported files stay in place and are listed with the reason.
+
+From Windows Explorer the folder is `\\wsl$\<distro>\home\<user>\ClipForge`. Keep it on the WSL filesystem (not `/mnt/c`): inbox and media must share a filesystem so import is a rename, not a copy of a multi-GB file.
+
 ## Ollama
 Ollama runs in WSL (not in Docker), so the already-downloaded `gemma4:12b` in `~/.ollama` is reused and no Ollama image is pulled. It runs as a systemd user service, `~/.config/systemd/user/ollama.service`, with:
 

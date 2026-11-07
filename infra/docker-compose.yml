@@ -8,6 +8,21 @@ x-backend-env: &backend-env
   CLIPFORGE_OLLAMA_URL: ${DOCKER_OLLAMA_URL:-http://host.docker.internal:11434}
   CLIPFORGE_OLLAMA_MODEL: ${CLIPFORGE_OLLAMA_MODEL:-gemma4:12b}
   CLIPFORGE_MEDIA_DIR: /data/media
+  CLIPFORGE_INBOX_DIR: /data/inbox
+  CLIPFORGE_OUTPUT_DIR: /data/output
+  CLIPFORGE_INBOX_HOST_HINT: ${CLIPFORGE_INBOX_HOST_HINT:-~/ClipForge/inbox}
+  # Containers run as the host user, whose HOME does not exist in the image.
+  HOME: /tmp
+  XDG_CACHE_HOME: /tmp/.cache
+
+# Host folders (created by `make up` as the owner). media/ and inbox/ must stay on one
+# filesystem so importing an inbox file is a rename, not a copy (FR-SRC-09).
+x-user: &user "${CLIPFORGE_UID:-1000}:${CLIPFORGE_GID:-1000}"
+
+x-data-volumes: &data-volumes
+  - ${CLIPFORGE_HOST_DIR:-${HOME}/ClipForge}/media:/data/media
+  - ${CLIPFORGE_HOST_DIR:-${HOME}/ClipForge}/inbox:/data/inbox
+  - ${CLIPFORGE_HOST_DIR:-${HOME}/ClipForge}/output:/data/output
 
 x-gpu: &gpu
   reservations:
@@ -65,8 +80,8 @@ services:
              uvicorn app.main:app --host 0.0.0.0 --port 8000"
     environment: *backend-env
     extra_hosts: *host-gateway
-    volumes:
-      - media:/data/media
+    user: *user
+    volumes: *data-volumes
     ports:
       - "127.0.0.1:8000:8000"
     depends_on: *backend-deps
@@ -79,8 +94,19 @@ services:
     command: ["rq", "worker", "default", "--with-scheduler", "--url", "redis://redis:6379/0"]
     environment: *backend-env
     extra_hosts: *host-gateway
-    volumes:
-      - media:/data/media
+    user: *user
+    volumes: *data-volumes
+    depends_on: *backend-deps
+    restart: unless-stopped
+
+  inbox:
+    build:
+      context: ../backend
+      dockerfile: ../infra/docker/worker.Dockerfile
+    command: ["python", "-m", "app.workers.inbox"]
+    environment: *backend-env
+    user: *user
+    volumes: *data-volumes
     depends_on: *backend-deps
     restart: unless-stopped
 
@@ -92,8 +118,8 @@ services:
     command: ["rq", "worker", "gpu", "--url", "redis://redis:6379/0"]
     environment: *backend-env
     extra_hosts: *host-gateway
-    volumes:
-      - media:/data/media
+    user: *user
+    volumes: *data-volumes
     deploy:
       resources: *gpu
     depends_on: *backend-deps
@@ -115,4 +141,3 @@ services:
 volumes:
   pgdata:
   redisdata:
-  media:

@@ -1,11 +1,14 @@
 COMPOSE_FILE := infra/docker-compose.yml
 ENV_ARG := $(if $(wildcard .env),--env-file .env,)
 COMPOSE := docker compose $(ENV_ARG) -f $(COMPOSE_FILE)
+CLIPFORGE_HOST_DIR ?= $(HOME)/ClipForge
 HAS_FRONTEND := $(wildcard frontend/package.json)
 
 .PHONY: up down logs migrate lint fmt test test-slow api-types
 
 up:
+	mkdir -p $(CLIPFORGE_HOST_DIR)/media $(CLIPFORGE_HOST_DIR)/output \
+		$(CLIPFORGE_HOST_DIR)/inbox/own $(CLIPFORGE_HOST_DIR)/inbox/campaign $(CLIPFORGE_HOST_DIR)/inbox/other
 	$(COMPOSE) up -d --build
 
 down:
