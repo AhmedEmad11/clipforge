@@ -24,8 +24,9 @@ def make_client() -> TestClient:
 def run_worker() -> None:
     """Run every queued job (including ones enqueued meanwhile) in this process."""
     conn: Redis = get_redis()
-    queue = Queue(get_settings().queue_prefix + "default", connection=conn)
-    SimpleWorker([queue], connection=conn).work(burst=True)
+    prefix = get_settings().queue_prefix
+    queues = [Queue(prefix + name, connection=conn) for name in ("default", "gpu")]
+    SimpleWorker(queues, connection=conn).work(burst=True)
 
 
 def upload(client: TestClient, data: bytes, filename: str = "clip.mp4", chunk: int = 7000) -> str:

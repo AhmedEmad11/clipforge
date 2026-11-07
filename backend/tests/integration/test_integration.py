@@ -30,6 +30,12 @@ def test_alembic_up_down(database_url: str) -> None:
     command.upgrade(cfg, "head")
     tables = set(inspect(engine).get_table_names())
     assert {"app_meta", "sources", "stage_runs"} <= tables
+    assert {"transcript_segments", "transcript_words"} <= tables
+    command.downgrade(cfg, "0003")
+    tables = set(inspect(engine).get_table_names())
+    assert not {"transcript_segments", "transcript_words"} & tables
+    assert "transcript_model" not in {c["name"] for c in inspect(engine).get_columns("sources")}
+    command.upgrade(cfg, "head")
     command.downgrade(cfg, "0001")
     tables = set(inspect(engine).get_table_names())
     assert "app_meta" in tables

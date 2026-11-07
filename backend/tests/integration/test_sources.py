@@ -11,9 +11,11 @@ from fastapi.testclient import TestClient
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.config import Settings
 from app.db import get_engine
 from app.models.source import Source
 from app.models.stage_run import StageRun
+from app.pipeline.registry import StageRegistry
 from app.pipeline.runner import job_id_for
 from app.queue import get_redis
 from tests.integration.helpers import (
@@ -31,6 +33,24 @@ pytestmark = pytest.mark.integration
 @pytest.fixture
 def client(app_env: Path) -> TestClient:
     return make_client()
+
+
+@pytest.fixture(autouse=True)
+def probe_is_last_stage(monkeypatch: pytest.MonkeyPatch) -> None:
+    """These Phase 1 tests exercise ingest + probe only; the audio/transcribe chain is covered in
+    test_transcription.py."""
+    from dataclasses import replace
+
+    import app.pipeline.stages as stages
+
+    original = stages.build_registry
+
+    def build(settings: Settings) -> StageRegistry:
+        registry = original(settings)
+        registry._stages["probe"] = replace(registry.get("probe"), next=())
+        return registry
+
+    monkeypatch.setattr(stages, "build_registry", build)
 
 
 @pytest.fixture

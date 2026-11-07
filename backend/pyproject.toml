@@ -18,6 +18,15 @@ dependencies = [
     "yt-dlp>=2026.10.26",
 ]
 
+[project.optional-dependencies]
+# Only the worker-gpu image installs this (~1.1 GB). Never `uv sync --extra gpu` on the host.
+# CTranslate2 4.x (pulled in by faster-whisper) needs CUDA 12 + cuDNN 9.
+gpu = [
+    "faster-whisper>=1.2,<2",
+    "nvidia-cublas-cu12>=12.4,<12.6",
+    "nvidia-cudnn-cu12>=9.1,<9.6",
+]
+
 [dependency-groups]
 dev = [
     "pytest>=8.3",

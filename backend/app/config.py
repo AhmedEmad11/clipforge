@@ -36,6 +36,21 @@ class Settings(BaseSettings):
     retry_backoff_scale: float = 1.0  # multiplies every retry delay; 0 retries immediately
     download_timeout_s: int = 4 * 3600
     probe_timeout_s: int = 300
+    extract_audio_timeout_s: int = 3600
+    transcribe_timeout_s: int = 3 * 3600
+
+    # Transcription (FR-TRN-02/03/06). Models are cached under models_dir/whisper so the
+    # ~1.6 GB large-v3-turbo download happens once.
+    models_dir: str = "/data/models"
+    whisper_device: str = "auto"  # auto | cuda | cpu
+    whisper_model: str = "large-v3-turbo"
+    whisper_cpu_model: str = "small"  # used when auto falls back to CPU
+    whisper_compute_type: str = "auto"  # auto: float16 on cuda, int8 on cpu
+    whisper_beam_size: int = 5
+    whisper_vad: bool = True
+    require_english: bool = True
+    # A non-English detection is only trusted at or above this probability.
+    language_reject_probability: float = 0.6
 
 
 @lru_cache

@@ -1,10 +1,10 @@
 """Stage registry (NFR-M1). Adding a stage = one module + one `register` call.
 
-To add `extract_audio` and `transcribe` in Phase 2:
+To add a stage:
   1. write `pipeline/stages/<name>.py` with `def run(ctx) -> dict`,
   2. add a StageDef for it in `pipeline/stages/__init__.py::build_registry`
      (queue "gpu" for Whisper),
-  3. list it in `next` of its predecessor (e.g. probe.next = ("extract_audio",)).
+  3. list it in `next` of its predecessor (Phase 3: transcribe -> detect_highlights).
 Source status becomes `ready` when a stage without successors finishes.
 """
 

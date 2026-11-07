@@ -13,11 +13,17 @@ def _noop(_ctx: object) -> dict[str, object]:
 
 def test_real_registry_order() -> None:
     registry = build_registry(Settings())
-    assert registry.stages_for("url") == ["download", "probe"]
-    assert registry.stages_for("upload") == ["probe"]
-    assert registry.stages_for("inbox") == ["probe"]
+    assert registry.stages_for("url") == ["download", "probe", "extract_audio", "transcribe"]
+    assert registry.stages_for("upload") == ["probe", "extract_audio", "transcribe"]
+    assert registry.stages_for("inbox") == ["probe", "extract_audio", "transcribe"]
     assert registry.order_index("download") < registry.order_index("probe")
-    assert registry.get("probe").next == ()
+    assert registry.order_index("extract_audio") < registry.order_index("transcribe")
+    assert registry.get("probe").next == ("extract_audio",)
+    assert registry.get("extract_audio").next == ("transcribe",)
+    assert registry.get("transcribe").next == ()  # Phase 3 appends detect_highlights
+    assert registry.get("transcribe").queue == "gpu"
+    assert registry.get("transcribe").max_attempts == 2
+    assert registry.get("extract_audio").queue == "default"
     assert registry.get("download").queue == "default"
 
 
