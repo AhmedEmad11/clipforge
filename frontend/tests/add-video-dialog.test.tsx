@@ -1,0 +1,47 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it, vi } from "vitest";
+
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
+
+import { AddVideoDialog } from "@/components/videos/add-video-dialog";
+
+function setup() {
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <AddVideoDialog open onOpenChange={() => undefined} />
+    </QueryClientProvider>,
+  );
+}
+
+describe("AddVideoDialog", () => {
+  it("keeps submit disabled until the URL and note are valid", async () => {
+    setup();
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "From URL" }));
+    const submit = screen.getByRole("button", { name: "Add URL" });
+    expect(submit).toBeDisabled();
+
+    await user.type(screen.getByLabelText("Video URL"), "ftp://example.com/a.mp4");
+    await user.type(screen.getByLabelText("Permission note"), "Campaign X");
+    expect(submit).toBeDisabled();
+    expect(await screen.findByText(/Only http/)).toBeInTheDocument();
+
+    await user.clear(screen.getByLabelText("Video URL"));
+    await user.type(screen.getByLabelText("Video URL"), "https://example.com/a.mp4");
+    expect(submit).toBeEnabled();
+
+    await user.clear(screen.getByLabelText("Permission note"));
+    expect(submit).toBeDisabled();
+    expect(screen.getByText("Permission note is required.")).toBeInTheDocument();
+  });
+
+  it("offers the human permission labels and note helper text", () => {
+    setup();
+    expect(screen.getByRole("option", { name: "My own content" })).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: "Campaign or creator permission" })).toBeInTheDocument();
+    expect(screen.getByText("e.g. campaign name or link")).toBeInTheDocument();
+    expect(screen.getByText("0/500")).toBeInTheDocument();
+  });
+});

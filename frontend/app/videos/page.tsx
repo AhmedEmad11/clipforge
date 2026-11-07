@@ -1,5 +1,7 @@
-import { PlaceholderPage } from "@/components/placeholder-page";
+import { VideoList } from "@/components/videos/video-list";
 
-export default function Page() {
-  return <PlaceholderPage title="Videos" phase={1} />;
+export const metadata = { title: "Videos | ClipForge" };
+
+export default function VideosPage() {
+  return <VideoList />;
 }
