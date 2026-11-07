@@ -1,0 +1,100 @@
+{
+  "$defs": {
+    "CandidateProposal": {
+      "additionalProperties": false,
+      "description": "One highlight proposed by an LLM. Word indices are the global indices shown in the\ntranscript lines; they are snapped to sentence boundaries afterwards (FR-HLT-02).",
+      "properties": {
+        "start_word": {
+          "description": "Global index of the first word of the clip.",
+          "minimum": 0,
+          "title": "Start Word",
+          "type": "integer"
+        },
+        "end_word": {
+          "description": "Global index of the last word of the clip.",
+          "minimum": 0,
+          "title": "End Word",
+          "type": "integer"
+        },
+        "title": {
+          "description": "Short descriptive title.",
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Title",
+          "type": "string"
+        },
+        "hook": {
+          "description": "The line that opens the clip and grabs attention.",
+          "maxLength": 400,
+          "minLength": 1,
+          "title": "Hook",
+          "type": "string"
+        },
+        "reason": {
+          "description": "Why this passage works as a standalone clip.",
+          "maxLength": 600,
+          "minLength": 1,
+          "title": "Reason",
+          "type": "string"
+        },
+        "hook_strength": {
+          "description": "How strongly the first seconds grab attention.",
+          "maximum": 10,
+          "minimum": 1,
+          "title": "Hook Strength",
+          "type": "integer"
+        },
+        "self_contained": {
+          "description": "How well it works without any other context.",
+          "maximum": 10,
+          "minimum": 1,
+          "title": "Self Contained",
+          "type": "integer"
+        },
+        "payoff": {
+          "description": "How satisfying the ending or takeaway is.",
+          "maximum": 10,
+          "minimum": 1,
+          "title": "Payoff",
+          "type": "integer"
+        },
+        "surprise": {
+          "description": "How unexpected or novel the content is.",
+          "maximum": 10,
+          "minimum": 1,
+          "title": "Surprise",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "start_word",
+        "end_word",
+        "title",
+        "hook",
+        "reason",
+        "hook_strength",
+        "self_contained",
+        "payoff",
+        "surprise"
+      ],
+      "title": "CandidateProposal",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "candidates": {
+      "items": {
+        "$ref": "#/$defs/CandidateProposal"
+      },
+      "maxItems": 50,
+      "title": "Candidates",
+      "type": "array"
+    }
+  },
+  "required": [
+    "candidates"
+  ],
+  "title": "HighlightCandidates",
+  "type": "object"
+}
