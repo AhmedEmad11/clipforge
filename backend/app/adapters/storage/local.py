@@ -1,11 +1,15 @@
 """Local-disk storage rooted at settings.media_dir."""
 
 import contextlib
+import errno
+import logging
 import os
 import shutil
 import tempfile
 from pathlib import Path
 from uuid import UUID
+
+log = logging.getLogger(__name__)
 
 
 class LocalStorage:
@@ -56,6 +60,29 @@ class LocalStorage:
     def atomic_move(self, src: Path, dest: Path) -> None:
         dest.parent.mkdir(parents=True, exist_ok=True)
         os.replace(src, dest)
+
+    def import_file(self, src: Path, dest: Path) -> None:
+        """Move a file from outside the media dir into it (FR-SRC-09).
+
+        os.rename when on the same filesystem; on EXDEV copy to a temp name beside dest, rename it
+        into place, then delete the original (so dest never holds a partial file).
+        """
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            os.rename(src, dest)
+        except OSError as exc:
+            if exc.errno != errno.EXDEV:
+                raise
+            log.warning("inbox and media are on different filesystems; copying %s", src.name)
+            tmp = dest.with_name(f".{dest.name}.copy")
+            try:
+                shutil.copyfile(src, tmp)
+                os.replace(tmp, dest)
+            except BaseException:
+                with contextlib.suppress(OSError):
+                    os.unlink(tmp)
+                raise
+            os.unlink(src)
 
     def delete_source(self, source_id: UUID) -> None:
         shutil.rmtree(self.source_dir(source_id), ignore_errors=True)

@@ -23,6 +23,14 @@ class Settings(BaseSettings):
     max_chunk_bytes: int = 64 * 1024**2
     allow_private_urls: bool = False  # tests only: lets the downloader reach localhost
 
+    # Inbox and output folders (FR-SRC-07..09, FR-REV-09). Inbox must share a filesystem with
+    # media_dir so import is a rename.
+    inbox_dir: str = "/data/inbox"
+    output_dir: str = "/data/output"
+    inbox_poll_s: float = 5.0
+    inbox_stable_s: float = 10.0  # size and mtime unchanged for this long before import
+    inbox_host_hint: str = "~/ClipForge/inbox"  # shown in the UI only
+
     # Pipeline (NFR-R2)
     queue_prefix: str = ""  # tests use a unique prefix so they never share queues with workers
     retry_backoff_scale: float = 1.0  # multiplies every retry delay; 0 retries immediately
