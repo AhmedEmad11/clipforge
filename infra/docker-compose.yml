@@ -15,14 +15,13 @@ x-backend-env: &backend-env
   HOME: /tmp
   XDG_CACHE_HOME: /tmp/.cache
 
-# Host folders (created by `make up` as the owner). media/ and inbox/ must stay on one
-# filesystem so importing an inbox file is a rename, not a copy (FR-SRC-09).
+# Host folders (created by `make up` as the owner). The whole root is ONE bind mount: rename(2)
+# fails with EXDEV across mount points even on the same disk, so separate media/ and inbox/
+# mounts would turn every inbox import into a full copy (FR-SRC-09).
 x-user: &user "${CLIPFORGE_UID:-1000}:${CLIPFORGE_GID:-1000}"
 
 x-data-volumes: &data-volumes
-  - ${CLIPFORGE_HOST_DIR:-${HOME}/ClipForge}/media:/data/media
-  - ${CLIPFORGE_HOST_DIR:-${HOME}/ClipForge}/inbox:/data/inbox
-  - ${CLIPFORGE_HOST_DIR:-${HOME}/ClipForge}/output:/data/output
+  - ${CLIPFORGE_HOST_DIR:-${HOME}/ClipForge}:/data
 
 x-gpu: &gpu
   reservations:

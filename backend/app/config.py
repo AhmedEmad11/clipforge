@@ -23,8 +23,8 @@ class Settings(BaseSettings):
     max_chunk_bytes: int = 64 * 1024**2
     allow_private_urls: bool = False  # tests only: lets the downloader reach localhost
 
-    # Inbox and output folders (FR-SRC-07..09, FR-REV-09). Inbox must share a filesystem with
-    # media_dir so import is a rename.
+    # Inbox and output folders (FR-SRC-07..09, FR-REV-09). Inbox must be on the same mount as
+    # media_dir (not just the same disk) so import is a rename, not a copy.
     inbox_dir: str = "/data/inbox"
     output_dir: str = "/data/output"
     inbox_poll_s: float = 5.0
