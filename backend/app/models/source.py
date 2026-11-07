@@ -43,7 +43,9 @@ class Source(TimestampMixin, Base):
     fps: Mapped[float | None] = mapped_column(Float)
     video_codec: Mapped[str | None] = mapped_column(String(64))
     audio_codec: Mapped[str | None] = mapped_column(String(64))
-    language: Mapped[str | None] = mapped_column(String(16))  # filled in Phase 2
+    language: Mapped[str | None] = mapped_column(String(16))  # set by the transcribe stage
+    # e.g. "large-v3-turbo (cuda)": what actually produced the transcript.
+    transcript_model: Mapped[str | None] = mapped_column(String(100))
     status: Mapped[str] = mapped_column(String(16), nullable=False)
 
     stage_runs: Mapped[list["StageRun"]] = relationship(
