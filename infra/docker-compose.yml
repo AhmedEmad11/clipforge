@@ -76,7 +76,7 @@ services:
     build:
       context: ../backend
       dockerfile: ../infra/docker/worker.Dockerfile
-    command: ["rq", "worker", "default", "--url", "redis://redis:6379/0"]
+    command: ["rq", "worker", "default", "--with-scheduler", "--url", "redis://redis:6379/0"]
     environment: *backend-env
     extra_hosts: *host-gateway
     volumes:
