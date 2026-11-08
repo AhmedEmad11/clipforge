@@ -87,7 +87,7 @@ clipforge/
 **Backend**
 - Python 3.12, FastAPI, SQLAlchemy 2.0 (typed `Mapped[]`), Alembic, Pydantic v2, pydantic-settings.
 - Queue: Redis + RQ (the default; record it in an ADR). Every pipeline stage is an **idempotent** job that writes `StageRun` status.
-- Media: ffmpeg/ffprobe through one wrapper in `adapters/video/`. faster-whisper. MediaPipe for faces.
+- Media: ffmpeg/ffprobe through one wrapper in `adapters/video/`. faster-whisper. UltraFace (ONNX) behind a `FaceDetector` port for faces (ADR 0008).
 - LLM: called only through `adapters/llm/` (provider interface). The default provider is local Ollama (`gemma4:12b`, running on the host). Never add a paid-API dependency. The manual Claude import goes through the same JSON schema. All LLM output is validated against JSON schemas in `prompts/`.
 - Times are stored in UTC. Media timestamps are float seconds.
 - Tooling: `ruff` (lint and format), `mypy` (strict for `core/`), `pytest`.

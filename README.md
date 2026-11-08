@@ -21,6 +21,8 @@ GPU worker: `worker-gpu` runs the `gpu` queue (transcription) and starts with `m
 - the worker-gpu image installs faster-whisper and the CUDA 12 / cuDNN 9 wheels (about 1.1 GB, once per image rebuild that changes the lockfile);
 - the first transcription downloads the Whisper model into `~/ClipForge/models/whisper` (`large-v3-turbo`, about 1.6 GB; the CPU fallback `small` is about 0.5 GB). It is reused afterwards.
 
+Render worker: `worker-render` runs the `render` queue (ffmpeg and face detection; ADR 0008). It reuses the `worker-gpu` image, so no extra download, and it needs no GPU. After detection every kept candidate is rendered automatically; without this service the clips stay `queued`. Rendering settings are in `.env.example`.
+
 No NVIDIA GPU: delete the `deploy:` block of `worker-gpu` in `infra/docker-compose.yml` (or set `CLIPFORGE_WHISPER_DEVICE=cpu`). With `auto`, ClipForge then uses the CPU model `small`. CPU transcription of an hour of audio is slow, so run it overnight. The spoken language (English or Arabic) is chosen per source; the default is `CLIPFORGE_DEFAULT_LANGUAGE=en`, and inbox files can go in `ar/` or `en/` folders. Whisper unloads Ollama's models before loading on the GPU, and the GPU worker runs one job at a time, so Whisper and Gemma never share VRAM.
 
 Try the queue:

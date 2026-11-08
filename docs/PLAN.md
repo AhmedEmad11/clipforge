@@ -2,7 +2,7 @@
 
 Personal tool that turns long-form videos into short vertical clips ready for review, and logs every video and clip with the links where the owner posted them. Requirements live in `SRS.md`. Rules for the coding agent live in `AGENTS.md`.
 
-**Stack:** FastAPI + PostgreSQL + Redis/RQ workers + ffmpeg / faster-whisper / MediaPipe + Next.js (App Router, TypeScript, Tailwind, shadcn/ui), all running locally with Docker Compose. Highlight detection uses local Ollama (`gemma4:12b`) on the host. A manual Claude import covers harder cases.
+**Stack:** FastAPI + PostgreSQL + Redis/RQ workers + ffmpeg / faster-whisper / UltraFace (ONNX) + Next.js (App Router, TypeScript, Tailwind, shadcn/ui), all running locally with Docker Compose. Highlight detection uses local Ollama (`gemma4:12b`) on the host. A manual Claude import covers harder cases.
 
 **MVP definition:** the owner adds a source with its permission note and gets auto-rendered, captioned 9:16 clips. He reviews them (keep, reject, re-cut), downloads the kept ones, posts manually, and records the post links in the log.
 
@@ -79,7 +79,7 @@ Build in this order, with a test clip after each step:
 
 1. Frame-accurate cut plus loudness normalization (FR-RND-01/07).
 2. `fit-blur` layout. It is simple and always works, so it is the safe fallback.
-3. `auto-crop` with MediaPipe face tracking, smoothing (e.g. an exponential moving average plus a dead-zone) and center-crop fallback (FR-RND-02).
+3. `auto-crop` with face tracking (UltraFace ONNX behind a `FaceDetector` port, SRS §9), smoothing (e.g. an exponential moving average plus a dead-zone) and center-crop fallback (FR-RND-02).
 4. ASS caption generator from word timestamps, with 3 style presets, bundled OFL fonts and automatic style variation per batch (FR-RND-04/05/11). Arabic RTL captions (FR-RND-12) are deferred (SRS §8).
 5. Hook overlay (FR-RND-06).
 6. Export presets and per-platform duration warnings (FR-RND-08).
@@ -90,6 +90,8 @@ Build in this order, with a test clip after each step:
 - Tests: ASS generation (snapshot tests), crop-path smoothing (pure function), and ffmpeg argument building (no shell strings, NFR-S4).
 
 **Exit criteria:** a finished detection run renders a 1080×1920 MP4 per candidate with smooth reframing, readable animated captions and a hook, in under 90 seconds on CPU for a 60-second clip.
+
+**Status (2026-11-08): backend done, frontend pending.** All eight steps are built and tested (ADR 0008): render queue and `worker-render`, `clips`/`clip_versions` tables, auto-render after detection and Claude import, re-cut/retry/delete API with ranged playback. `split` is implemented (falls back to auto crop unless two people are on screen). A 60-second range of the owner's real source renders in 14.8 s on CPU (limit 90 s). The review UI for these clips is Phase 5.
 
 ---
 

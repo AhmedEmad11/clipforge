@@ -132,6 +132,21 @@ services:
     depends_on: *backend-deps
     restart: unless-stopped
 
+  # Runs the `render` queue (ffmpeg + face detection, ADR 0008). Same image as worker-gpu (it has
+  # onnxruntime and numpy for the face detector) but no GPU reservation: encoding is CPU work, and
+  # keeping it off the GPU worker means renders never wait behind Whisper or Gemma.
+  worker-render:
+    build:
+      context: ../backend
+      dockerfile: ../infra/docker/worker-gpu.Dockerfile
+    command: ["rq", "worker", "render", "--with-scheduler", "--url", "redis://redis:6379/0"]
+    environment: *backend-env
+    extra_hosts: *host-gateway
+    user: *user
+    volumes: *data-volumes
+    depends_on: *backend-deps
+    restart: unless-stopped
+
   frontend:
     build:
       context: ..

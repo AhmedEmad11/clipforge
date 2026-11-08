@@ -2,12 +2,13 @@
 
 | Field | Value |
 |---|---|
-| Version | 0.7 |
+| Version | 0.8 |
 | Owner | Ahmed Emad Mahfouz |
 | Status | Approved scope (2026-11-07) |
 | Related docs | `PLAN.md`, `AGENTS.md` |
 
 **Changelog**
+- 0.8 (2026-11-08): Phase 4 rendering. FR-RND-02 now names a face detector port with UltraFace RFB-320 (ONNX, MIT) as the default implementation instead of MediaPipe, because MediaPipe is a few hundred MB of downloads on a metered connection (§9). Rendering runs on its own `render` queue and `worker-render` service. See ADR 0008.
 - 0.7 (2026-11-08): Arabic deferred. The owner judged Arabic transcripts from `large-v3-turbo` unusable and chose to focus the MVP on English. The language field, inbox `ar/`/`en/` folders, re-transcription and the RTL transcript viewer stay as built, but Arabic transcript quality, Arabic highlight prompts and Arabic captions (FR-RND-12) are out of MVP scope (§8, §9).
 - 0.6 (2026-11-07): Source language is chosen, not detected. Arabic and English are supported (§2.4). FR-TRN-06 rewritten: the language is picked per source and passed to Whisper, with no auto-detect and no English-only check (`require_english` and `language_reject_probability` removed, `default_language` added). New FR-SRC-10 (inbox `ar/` and `en/` language folders) and FR-TRN-07 (change the language and re-transcribe). Arabic RTL captions moved from "later" to FR-RND-12. Accepted Arabic accuracy trade-off with `large-v3-turbo` (§9).
 - 0.5 (2026-11-07): Phase 2 backend. FR-TRN-06 rejects confidently non-English audio (setting `require_english`, default on). Transcription runs on the `gpu` queue, `condition_on_previous_text` is off, and Ollama is asked to unload its models before Whisper loads on CUDA (FR-HLT-13). Models cache in `~/ClipForge/models` (ADR 0006).
@@ -61,7 +62,7 @@ There is a single user: **the owner**, a technical user who runs the stack local
 ClipForge is a standalone system:
 
 - **Backend:** Python 3.12 + FastAPI (REST API).
-- **Workers:** a Redis-backed job queue running the media pipeline (ffmpeg, faster-whisper, MediaPipe, LLM calls).
+- **Workers:** a Redis-backed job queue running the media pipeline (ffmpeg, faster-whisper, face detection, LLM calls).
 - **Database:** PostgreSQL.
 - **Media storage:** a host folder (default `~/ClipForge/media`, next to `inbox/` and `output/`), behind a storage interface so S3-compatible storage can be added later.
 - **Frontend:** Next.js (App Router, TypeScript) with Tailwind + shadcn/ui.
@@ -159,7 +160,7 @@ Priority: **M** = must (MVP), **S** = should (MVP if time allows), **C** = could
 | ID | Requirement | Priority |
 |---|---|---|
 | FR-RND-01 | Every candidate that survives merge/dedup and top-N is **rendered automatically**, with no pre-render approval. Rendering cuts the segment with frame-accurate re-encoding, not stream copy. | M |
-| FR-RND-02 | **Reframe to 9:16 (1080×1920):** MediaPipe face detection runs on sampled frames, the crop window follows the active face with smoothing (no jitter), and the system falls back to a center crop when no face is found. | M |
+| FR-RND-02 | **Reframe to 9:16 (1080×1920):** a face detector (behind a port, so it can be swapped; the default implementation is UltraFace RFB-320 on onnxruntime) runs on sampled frames, the crop window follows the active face with smoothing (no jitter), and the system falls back to a center crop when no face is found. | M |
 | FR-RND-03 | Layout modes: `auto-crop` (default), `fit-blur` (the full 16:9 frame over a blurred fill, the fallback layout) and `split` (two speakers stacked). The owner can change the mode per clip. | M (`split` = S) |
 | FR-RND-04 | **Captions:** word-by-word or phrase-by-phrase animated captions are generated as an ASS subtitle file from the word timestamps and burned in. Caption text is editable. | M |
 | FR-RND-05 | **Caption styles:** at least 3 presets (font, size, color, highlight color, position, uppercase on/off). The style can be set per clip or **varied automatically** across clips in a batch. | M |
@@ -214,7 +215,8 @@ Review happens after rendering. Statuses: `to_review`, `kept`, `rejected`, `post
 | `TranscriptSegment` | id, source_id, idx, start_s, end_s, text, speaker |
 | `TranscriptWord` | id, segment_id, idx, start_s, end_s, text, prob |
 | `Candidate` | id, source_id, start_s, end_s, title, reason, hook_text, origin (`gemma`/`claude_import`/`manual`), model, prompt_version, llm_score, signal_score, score, agreement (bool) |
-| `Clip` | id, candidate_id, version, layout_mode, caption_style, hook_text, caption overrides, file_path, duration_s, thumbnail_path, render_status, status (`to_review`/`kept`/`rejected`/`posted`), reject_reason, notes |
+| `Clip` | id, source_id, candidate_id (nullable), status (`to_review`/`kept`/`rejected`/`posted`), reject_reason (Phase 5), notes |
+| `ClipVersion` | id, clip_id, version, start_s, end_s, layout (`auto_crop`/`fit_blur`/`split`), caption_style, hook_text, caption_overrides, thumbnail_time_s, render_status (`queued`/`running`/`done`/`failed`), progress, error, output_path, thumbnail_path, width, height, fps, duration_s, warnings, render_seconds |
 | `PostLink` | id, clip_id, platform (`tiktok`/`youtube_shorts`/`instagram_reels`/`other`), url, posted_at, created_at |
 
 All tables have `created_at` and `updated_at`. Times are stored in UTC.
@@ -264,7 +266,7 @@ All tables have `created_at` and `updated_at`. Times are stored in UTC.
 | ffmpeg / ffprobe (CLI) | Probing, audio extraction, cutting, scaling and cropping, subtitle burn-in, loudness normalization |
 | faster-whisper | Transcription with word timestamps |
 | pyannote.audio (optional) | Speaker diarization |
-| MediaPipe | Face detection for reframing |
+| UltraFace RFB-320 (ONNX, MIT) via onnxruntime | Face detection for reframing (FR-RND-02) |
 | Ollama HTTP API (host, `gemma4:12b`) | Highlight detection and hook alternatives |
 | Claude Code (manual, via files) | Prompt bundle out, JSON file in. No API connection. |
 | yt-dlp / HTTP download | Fetching sources from URLs |
@@ -307,6 +309,7 @@ All tables have `created_at` and `updated_at`. Times are stored in UTC.
 | Whisper model for Arabic | Keep `large-v3-turbo` for now. The owner accepted lower Arabic accuracy to avoid the 3.1 GB `large-v3` download; revisit later | 2026-11-07 |
 | Arabic captions | Arabic sources get Arabic RTL captions with an Arabic font (FR-RND-12) | 2026-11-07 |
 | MVP language focus | English only. Arabic transcripts from `large-v3-turbo` were unusable on a real clip; Arabic quality, prompts and captions are deferred to §8. Already-built language plumbing stays | 2026-11-08 |
+| Face detector | UltraFace RFB-320 ONNX (MIT) behind a `FaceDetector` port, instead of MediaPipe: MediaPipe needs several hundred MB of downloads on a metered connection, and onnxruntime and numpy already ship in the worker-gpu image (ADR 0008) | 2026-11-08 |
 | Folders | Inbox with permission subfolders, move on import, output folder for kept clips; upload and URL kept | 2026-11-07 |
 
 **Still open:** none.
