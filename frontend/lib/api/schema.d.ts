@@ -268,7 +268,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/render/options": {
+    "/api/clips": {
         parameters: {
             query?: never;
             header?: never;
@@ -276,12 +276,118 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Get Render Options
-         * @description Layouts, caption styles and platform limits for the re-cut form.
+         * List Review Queue
+         * @description The review queue: clips of all sources with everything the queue shows, in one call.
          */
-        get: operations["get_render_options"];
+        get: operations["list_review_queue"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/clips/download.zip": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download Clips Zip
+         * @description A ZIP of MP4s, streamed. Pick clips with `clip_id`, or a whole source (kept clips unless
+         *     `status` says otherwise). Clips without a finished render are skipped.
+         */
+        get: operations["download_clips_zip"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/clips/{clip_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Clip */
+        get: operations["get_clip"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Update Clip
+         * @description Keep, reject or reset a clip, set notes, title or the reject reason. Keeping copies the
+         *     MP4 to the output folder; rejecting or resetting removes it. `output_error` says if that
+         *     copy failed.
+         */
+        patch: operations["update_clip"];
+        trace?: never;
+    };
+    "/api/clips/{clip_id}/context": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Clip Context
+         * @description Transcript words around the clip (latest version unless `version_id`), for trimming.
+         */
+        get: operations["get_clip_context"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/clips/{clip_id}/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download Clip
+         * @description The MP4 as a download with a readable file name (current version unless `version_id`).
+         */
+        get: operations["download_clip"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/clips/{clip_id}/hook-alternatives": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Hook Alternatives */
+        get: operations["get_hook_alternatives"];
+        put?: never;
+        /**
+         * Request Hook Alternatives
+         * @description Ask the local model for 3 other hooks. Returns the request already running, if any.
+         *     Poll GET until status is done or failed (a cold model load can take several minutes).
+         */
+        post: operations["request_hook_alternatives"];
         delete?: never;
         options?: never;
         head?: never;
@@ -301,6 +407,70 @@ export interface paths {
          */
         get: operations["list_clips"];
         put?: never;
+        /**
+         * Create Manual Clip
+         * @description Cut a clip from a transcript selection (word range or time range) and render it.
+         */
+        post: operations["create_manual_clip"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/clips/{clip_id}/post-links": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Post Links */
+        get: operations["list_post_links"];
+        put?: never;
+        /**
+         * Add Post Link
+         * @description Record where the owner posted a clip. The first link marks the clip posted. The URL is
+         *     only stored: ClipForge never opens it.
+         */
+        post: operations["add_post_link"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/post-links/{link_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete Post Link */
+        delete: operations["delete_post_link"];
+        options?: never;
+        head?: never;
+        /** Update Post Link */
+        patch: operations["update_post_link"];
+        trace?: never;
+    };
+    "/api/log": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Log
+         * @description All videos (newest first) with their clips, statuses, notes and post links.
+         */
+        get: operations["get_log"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -308,15 +478,18 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/clips/{clip_id}": {
+    "/api/render/options": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** Get Clip */
-        get: operations["get_clip"];
+        /**
+         * Get Render Options
+         * @description Layouts, caption styles and platform limits for the re-cut form.
+         */
+        get: operations["get_render_options"];
         put?: never;
         post?: never;
         delete?: never;
@@ -568,6 +741,30 @@ export interface components {
             /** Detail */
             detail?: string | null;
         };
+        /**
+         * ClipContext
+         * @description Transcript words around a version, for trimming word by word (FR-REV-03).
+         */
+        ClipContext: {
+            /**
+             * Clip Id
+             * Format: uuid
+             */
+            clip_id: string;
+            /**
+             * Version Id
+             * Format: uuid
+             */
+            version_id: string;
+            /** Start S */
+            start_s: number;
+            /** End S */
+            end_s: number;
+            /** Source Duration S */
+            source_duration_s: number | null;
+            /** Words */
+            words: components["schemas"]["ContextWord"][];
+        };
         /** ClipDetail */
         ClipDetail: {
             /**
@@ -595,19 +792,44 @@ export interface components {
              */
             created_at: string;
             /**
+             * Origin
+             * @enum {string}
+             */
+            origin: "detected" | "manual";
+            /**
              * Title
-             * @description Title of the candidate the clip came from.
+             * @description The owner's title, else the candidate's title.
              */
             title: string | null;
             /** Score */
             score: number | null;
             /** Rank */
             rank: number | null;
+            /** Reject Reason */
+            reject_reason: string | null;
+            /**
+             * Output Path
+             * @description Path of the copy in the output folder, relative to it (kept/posted clips).
+             */
+            output_path: string | null;
+            /**
+             * Output State
+             * @description none: not kept. pending: kept, waiting for a finished render. copied: the file is in the output folder.
+             * @enum {string}
+             */
+            output_state: "none" | "pending" | "copied";
             /** Version Count */
             version_count: number;
             current_version: components["schemas"]["ClipVersionOut"] | null;
             /** Versions */
             versions: components["schemas"]["ClipVersionOut"][];
+            /** Post Links */
+            post_links: components["schemas"]["PostLinkOut"][];
+            /**
+             * Output Error
+             * @description Set on a status change when the copy to the output folder failed.
+             */
+            output_error?: string | null;
         };
         /** ClipOut */
         ClipOut: {
@@ -636,17 +858,64 @@ export interface components {
              */
             created_at: string;
             /**
+             * Origin
+             * @enum {string}
+             */
+            origin: "detected" | "manual";
+            /**
              * Title
-             * @description Title of the candidate the clip came from.
+             * @description The owner's title, else the candidate's title.
              */
             title: string | null;
             /** Score */
             score: number | null;
             /** Rank */
             rank: number | null;
+            /** Reject Reason */
+            reject_reason: string | null;
+            /**
+             * Output Path
+             * @description Path of the copy in the output folder, relative to it (kept/posted clips).
+             */
+            output_path: string | null;
+            /**
+             * Output State
+             * @description none: not kept. pending: kept, waiting for a finished render. copied: the file is in the output folder.
+             * @enum {string}
+             */
+            output_state: "none" | "pending" | "copied";
             /** Version Count */
             version_count: number;
             current_version: components["schemas"]["ClipVersionOut"] | null;
+        };
+        /** ClipPage */
+        ClipPage: {
+            /** Items */
+            items: components["schemas"]["QueueClip"][];
+            /**
+             * Total
+             * @description Clips matching the filters, ignoring limit and offset.
+             */
+            total: number;
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
+        };
+        /**
+         * ClipPatch
+         * @description Status, notes, title and reject reason. Fields left out are unchanged; `notes` or
+         *     `title` of null clears them. `reject_reason` only applies when the status is rejected.
+         */
+        ClipPatch: {
+            /** Status */
+            status?: ("to_review" | "kept" | "rejected" | "posted") | null;
+            /** Notes */
+            notes?: string | null;
+            /** Reject Reason */
+            reject_reason?: string | null;
+            /** Title */
+            title?: string | null;
         };
         /** ClipVersionOut */
         ClipVersionOut: {
@@ -719,6 +988,19 @@ export interface components {
             /** Thumbnail Url */
             thumbnail_url: string | null;
         };
+        /** ContextWord */
+        ContextWord: {
+            /** Idx */
+            idx: number;
+            /** Start S */
+            start_s: number;
+            /** End S */
+            end_s: number;
+            /** Text */
+            text: string;
+            /** In Clip */
+            in_clip: boolean;
+        };
         /** ErrorDetail */
         ErrorDetail: {
             /** Detail */
@@ -739,6 +1021,24 @@ export interface components {
             checks: {
                 [key: string]: components["schemas"]["CheckResult"];
             };
+        };
+        /** HookAlternativesOut */
+        HookAlternativesOut: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "none" | "queued" | "running" | "done" | "failed";
+            /** Hooks */
+            hooks: string[];
+            /** Error */
+            error: string | null;
+            /** Model */
+            model: string | null;
+            /** Requested At */
+            requested_at: string | null;
+            /** Finished At */
+            finished_at: string | null;
         };
         /** ImportErrorOut */
         ImportErrorOut: {
@@ -829,6 +1129,114 @@ export interface components {
             /** Description */
             description: string;
         };
+        /** LogClip */
+        LogClip: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Title */
+            title: string | null;
+            /**
+             * Origin
+             * @enum {string}
+             */
+            origin: "detected" | "manual";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "to_review" | "kept" | "rejected" | "posted";
+            /** Notes */
+            notes: string | null;
+            /** Reject Reason */
+            reject_reason: string | null;
+            /** Score */
+            score: number | null;
+            /** Rank */
+            rank: number | null;
+            /** Duration S */
+            duration_s: number | null;
+            /** Render Status */
+            render_status: ("queued" | "running" | "done" | "failed") | null;
+            /** Thumbnail Url */
+            thumbnail_url: string | null;
+            /** Video Url */
+            video_url: string | null;
+            /**
+             * Output State
+             * @enum {string}
+             */
+            output_state: "none" | "pending" | "copied";
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Post Links */
+            post_links: components["schemas"]["PostLinkOut"][];
+        };
+        /** LogPage */
+        LogPage: {
+            /** Items */
+            items: components["schemas"]["LogSource"][];
+            /** Total */
+            total: number;
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
+        };
+        /** LogSource */
+        LogSource: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Origin */
+            origin: string;
+            /** Status */
+            status: string;
+            /** Duration S */
+            duration_s: number | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Status Counts */
+            status_counts: {
+                [key: string]: number;
+            };
+            /** Clips */
+            clips: components["schemas"]["LogClip"][];
+        };
+        /**
+         * ManualClipRequest
+         * @description Give either a word range or a time range (FR-REV-07). Times snap to word boundaries.
+         */
+        ManualClipRequest: {
+            /** Start Word */
+            start_word?: number | null;
+            /** End Word */
+            end_word?: number | null;
+            /** Start S */
+            start_s?: number | null;
+            /** End S */
+            end_s?: number | null;
+            /** Title */
+            title?: string | null;
+            /** Layout */
+            layout?: ("auto_crop" | "fit_blur" | "split") | null;
+            /** Caption Style */
+            caption_style?: string | null;
+            /** Hook Text */
+            hook_text?: string | null;
+        };
         /** OffsetConflict */
         OffsetConflict: {
             /** Detail */
@@ -848,6 +1256,170 @@ export interface components {
              * @default ping
              */
             payload: string;
+        };
+        /** PostLinkCreated */
+        PostLinkCreated: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Clip Id
+             * Format: uuid
+             */
+            clip_id: string;
+            /**
+             * Platform
+             * @enum {string}
+             */
+            platform: "tiktok" | "youtube_shorts" | "instagram_reels" | "other";
+            /** Url */
+            url: string;
+            /**
+             * Posted At
+             * Format: date-time
+             */
+            posted_at: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Clip Status
+             * @description The clip's status after the link was added.
+             * @enum {string}
+             */
+            clip_status: "to_review" | "kept" | "rejected" | "posted";
+        };
+        /** PostLinkIn */
+        PostLinkIn: {
+            /**
+             * Platform
+             * @enum {string}
+             */
+            platform: "tiktok" | "youtube_shorts" | "instagram_reels" | "other";
+            /** Url */
+            url: string;
+            /**
+             * Posted At
+             * @description A date or a UTC datetime. Defaults to now.
+             */
+            posted_at?: string | null;
+        };
+        /** PostLinkOut */
+        PostLinkOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Clip Id
+             * Format: uuid
+             */
+            clip_id: string;
+            /**
+             * Platform
+             * @enum {string}
+             */
+            platform: "tiktok" | "youtube_shorts" | "instagram_reels" | "other";
+            /** Url */
+            url: string;
+            /**
+             * Posted At
+             * Format: date-time
+             */
+            posted_at: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /** PostLinkPatch */
+        PostLinkPatch: {
+            /** Platform */
+            platform?: ("tiktok" | "youtube_shorts" | "instagram_reels" | "other") | null;
+            /** Url */
+            url?: string | null;
+            /** Posted At */
+            posted_at?: string | null;
+        };
+        /**
+         * QueueClip
+         * @description One row of the review queue: everything the queue shows, in one call (NFR-P3).
+         */
+        QueueClip: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Source Id
+             * Format: uuid
+             */
+            source_id: string;
+            /** Candidate Id */
+            candidate_id: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "to_review" | "kept" | "rejected" | "posted";
+            /** Notes */
+            notes: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Origin
+             * @enum {string}
+             */
+            origin: "detected" | "manual";
+            /**
+             * Title
+             * @description The owner's title, else the candidate's title.
+             */
+            title: string | null;
+            /** Score */
+            score: number | null;
+            /** Rank */
+            rank: number | null;
+            /** Reject Reason */
+            reject_reason: string | null;
+            /**
+             * Output Path
+             * @description Path of the copy in the output folder, relative to it (kept/posted clips).
+             */
+            output_path: string | null;
+            /**
+             * Output State
+             * @description none: not kept. pending: kept, waiting for a finished render. copied: the file is in the output folder.
+             * @enum {string}
+             */
+            output_state: "none" | "pending" | "copied";
+            /** Version Count */
+            version_count: number;
+            current_version: components["schemas"]["ClipVersionOut"] | null;
+            /** Source Name */
+            source_name: string;
+            /**
+             * Hook
+             * @description The candidate's hook line.
+             */
+            hook: string | null;
+            /**
+             * Reason
+             * @description Why the candidate was picked.
+             */
+            reason: string | null;
+            /** Post Link Count */
+            post_link_count: number;
         };
         /**
          * RecutRequest
@@ -1890,9 +2462,19 @@ export interface operations {
             };
         };
     };
-    get_render_options: {
+    list_review_queue: {
         parameters: {
-            query?: never;
+            query?: {
+                source_id?: string | null;
+                /** @description Repeat to allow several. */
+                status?: ("to_review" | "kept" | "rejected" | "posted")[] | null;
+                /** @description Render state of the current version. */
+                render_state?: ("queued" | "running" | "done" | "failed")[] | null;
+                /** @description score = best first (default). */
+                sort?: "score" | "rank" | "newest" | "oldest";
+                limit?: number | null;
+                offset?: number;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -1905,7 +2487,328 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["RenderOptions"];
+                    "application/json": components["schemas"]["ClipPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    download_clips_zip: {
+        parameters: {
+            query?: {
+                /** @description Repeat for each clip. */
+                clip_id?: string[] | null;
+                /** @description All clips of this source. */
+                source_id?: string | null;
+                /** @description With source_id: only clips with this status. */
+                status?: ("to_review" | "kept" | "rejected" | "posted") | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/zip": unknown;
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDetail"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDetail"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDetail"];
+                };
+            };
+        };
+    };
+    get_clip: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clip_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClipDetail"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_clip: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clip_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClipPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClipDetail"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDetail"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDetail"];
+                };
+            };
+        };
+    };
+    get_clip_context: {
+        parameters: {
+            query?: {
+                version_id?: string | null;
+                margin_s?: number | null;
+            };
+            header?: never;
+            path: {
+                clip_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClipContext"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    download_clip: {
+        parameters: {
+            query?: {
+                version_id?: string | null;
+            };
+            header?: never;
+            path: {
+                clip_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "video/mp4": unknown;
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDetail"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_hook_alternatives: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clip_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HookAlternativesOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    request_hook_alternatives: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clip_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HookAlternativesOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -1950,7 +2853,60 @@ export interface operations {
             };
         };
     };
-    get_clip: {
+    create_manual_clip: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                source_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ManualClipRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClipDetail"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDetail"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDetail"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDetail"];
+                };
+            };
+        };
+    };
+    list_post_links: {
         parameters: {
             query?: never;
             header?: never;
@@ -1967,7 +2923,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ClipDetail"];
+                    "application/json": components["schemas"]["PostLinkOut"][];
                 };
             };
             /** @description Not Found */
@@ -1986,6 +2942,187 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_post_link: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clip_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PostLinkIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PostLinkCreated"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDetail"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDetail"];
+                };
+            };
+        };
+    };
+    delete_post_link: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                link_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_post_link: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                link_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PostLinkPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PostLinkOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDetail"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDetail"];
+                };
+            };
+        };
+    };
+    get_log: {
+        parameters: {
+            query?: {
+                source_id?: string | null;
+                /** @description Only clips with this status. */
+                status?: ("to_review" | "kept" | "rejected" | "posted") | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LogPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_render_options: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RenderOptions"];
                 };
             };
         };
