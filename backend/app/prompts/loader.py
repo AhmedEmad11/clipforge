@@ -11,6 +11,9 @@ PROMPTS_DIR = Path(__file__).parent / "highlights"
 PROMPT_VERSION = "highlights-v1"  # Gemma window prompt: highlights/v1.txt
 BUNDLE_VERSION = "claude-bundle-v1"  # Ask Claude bundle: highlights/claude_bundle_v1.md
 SCHEMA_FILE = PROMPTS_DIR / "candidates.schema.json"
+HOOKS_DIR = Path(__file__).parent / "hooks"
+HOOKS_PROMPT_VERSION = "hooks-v1"  # hooks/v1.txt
+HOOKS_SCHEMA_FILE = HOOKS_DIR / "hooks.schema.json"
 _PLACEHOLDER = re.compile(r"\{\{(\w+)\}\}")
 
 
@@ -32,6 +35,28 @@ def load_schema() -> dict[str, Any]:
     data = json.loads(SCHEMA_FILE.read_text(encoding="utf-8"))
     assert isinstance(data, dict)  # noqa: S101
     return data
+
+
+def load_hooks_schema() -> dict[str, Any]:
+    data = json.loads(HOOKS_SCHEMA_FILE.read_text(encoding="utf-8"))
+    assert isinstance(data, dict)  # noqa: S101
+    return data
+
+
+def render_hooks_prompt(
+    *, transcript: str, language: str, count: int, max_chars: int, current_hook: str | None
+) -> str:
+    note = f' (its current hook is: "{current_hook}")' if current_hook else ""
+    return render(
+        (HOOKS_DIR / "v1.txt").read_text(encoding="utf-8"),
+        {
+            "transcript": transcript,
+            "language": language,
+            "count": count,
+            "max_chars": max_chars,
+            "current_hook_note": note,
+        },
+    )
 
 
 def schema_text() -> str:

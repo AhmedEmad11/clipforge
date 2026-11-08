@@ -1,0 +1,15 @@
+You write the opening line ("hook") of a short vertical video (TikTok, Reels, YouTube Shorts). The hook is shown as on-screen text during the first seconds, so it must be short, concrete and make a viewer want to keep watching.
+
+Below is the full transcript of the clip{{current_hook_note}}. Write {{count}} alternative hooks.
+
+Rules:
+- Write in {{language}}, the language of the transcript.
+- At most {{max_chars}} characters each. One line, no hashtags, no emojis, no quotation marks around the text.
+- Only use facts that are in the transcript. Do not invent claims, numbers or names.
+- Make the {{count}} hooks take different angles, for example a bold claim, a question, and a curiosity gap that the clip then pays off.
+- Do not simply copy the first sentence of the transcript.
+
+Answer with JSON only, in this shape: {"hooks": ["", "", ""]}
+
+Transcript:
+{{transcript}}

@@ -28,8 +28,12 @@ class Clip(TimestampMixin, Base):
         CheckConstraint(
             "status IN ('to_review', 'kept', 'rejected', 'posted')", name="ck_clips_status"
         ),
+        CheckConstraint("origin IN ('detected', 'manual')", name="ck_clips_origin"),
         Index("ix_clips_source", "source_id"),
         Index("ix_clips_candidate", "candidate_id"),
+        # Review queue filters (FR-REV-01, NFR-P3).
+        Index("ix_clips_status", "status"),
+        Index("ix_clips_source_status", "source_id", "status"),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
@@ -42,6 +46,13 @@ class Clip(TimestampMixin, Base):
     )
     status: Mapped[str] = mapped_column(String(16), nullable=False, default="to_review")
     notes: Mapped[str | None] = mapped_column(Text)
+    reject_reason: Mapped[str | None] = mapped_column(Text)  # only while rejected (FR-REV-02)
+    # `manual` clips come from a transcript selection (FR-REV-07) and have no candidate.
+    origin: Mapped[str] = mapped_column(String(16), nullable=False, default="detected")
+    # Owner-chosen or manual title; the candidate's title is shown when this is empty.
+    title: Mapped[str | None] = mapped_column(String(200))
+    # Relative to settings.output_dir while the clip is kept or posted (FR-REV-09, ADR 0009).
+    output_path: Mapped[str | None] = mapped_column(Text)
 
     versions: Mapped[list["ClipVersion"]] = relationship(
         back_populates="clip",
@@ -67,6 +78,7 @@ class ClipVersion(Base):
         ),
         CheckConstraint("end_s > start_s", name="ck_clip_versions_range"),
         Index("ix_clip_versions_status", "render_status"),
+        Index("ix_clip_versions_clip_status", "clip_id", "render_status", "version"),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)

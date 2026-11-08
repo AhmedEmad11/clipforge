@@ -1,0 +1,22 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "hooks": {
+      "description": "Alternative opening lines, each different in angle.",
+      "items": {
+        "maxLength": 150,
+        "minLength": 1,
+        "type": "string"
+      },
+      "maxItems": 3,
+      "minItems": 3,
+      "title": "Hooks",
+      "type": "array"
+    }
+  },
+  "required": [
+    "hooks"
+  ],
+  "title": "HookAlternatives",
+  "type": "object"
+}

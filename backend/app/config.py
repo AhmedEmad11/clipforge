@@ -102,6 +102,13 @@ class Settings(BaseSettings):
     crop_max_speed: float = 0.6  # crop widths per second, the fastest allowed pan
     crop_hold_s: float = 1.5  # keep the last position this long when the face is lost
 
+    # Review and Log (Phase 5, ADR 0009).
+    review_page_size: int = 50  # default page of the review queue
+    review_max_page_size: int = 200
+    context_margin_s: float = 15.0  # transcript shown before and after a clip when trimming
+    hook_alternatives_timeout_s: int = 30 * 60  # a cold Gemma load alone takes 2-7 minutes
+    hook_stale_s: int = 45 * 60  # a queued/running request older than this counts as lost
+
     @property
     def platform_limits(self) -> dict[str, float]:
         return {
