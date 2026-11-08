@@ -55,6 +55,13 @@ class Settings(BaseSettings):
     whisper_compute_type: str = "auto"  # auto: float16 on cuda, int8 on cpu
     whisper_beam_size: int = 5
     whisper_vad: bool = True
+    # A punctuated, topic-neutral sentence passed to Whisper as `hotwords` (repeated in every
+    # window). With condition_on_previous_text off, Whisper otherwise drops most punctuation
+    # and capitals, and clips cannot be snapped to sentence ends. Empty disables it.
+    whisper_style_hint: str = (
+        "Hello, and welcome back. Today, I'm going to talk about this: what it is, why it "
+        "matters, and what to do. Let's get into it!"
+    )
     # Language is chosen per source, never auto-detected (FR-TRN-06); used when none is given.
     default_language: SourceLanguage = SourceLanguage.EN
 

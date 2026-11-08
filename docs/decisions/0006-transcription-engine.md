@@ -24,3 +24,4 @@ Phase 2 (FR-TRN-01..06) runs faster-whisper on the 12 GB GPU that Gemma also use
 ## Consequences
 - Transcription needs the worker-gpu service running (it is part of `make up`). Without a GPU the same service runs on CPU.
 - Re-running a transcript replaces it in one transaction; later phases that hang data off word ids must use `(source_id, idx)`, not row ids.
+- 2026-11-08: a punctuated, topic-neutral style hint is passed as `hotwords` (setting `whisper_style_hint`; empty disables it). With `condition_on_previous_text` off, Whisper otherwise drops most punctuation and capitals, and clip ends rely on sentence punctuation (ADR 0007 update). On the owner's audio, full stops went from 21 to 55 per 6 minutes, with no loops.

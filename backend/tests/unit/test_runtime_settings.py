@@ -118,3 +118,14 @@ def test_fr_set_01_rotation_uses_only_enabled_styles() -> None:
     pair = [rotate_style("src", i, ["bold_yellow", "impact_pink"]) for i in range(4)]
     assert set(pair) == {"bold_yellow", "impact_pink"} and pair[0] != pair[1]
     assert rotate_style("src", 0, []) == rotate_style("src", 0)  # empty falls back to all
+
+
+def test_fr_set_01_whisper_style_hint_may_be_empty_but_not_huge() -> None:
+    assert coerce_value("whisper_style_hint", "  Hello, there.  ") == "Hello, there."
+    assert coerce_value("whisper_style_hint", "") == ""  # empty turns the hint off
+    assert "400" in problems({"whisper_style_hint": "x" * 401})["whisper_style_hint"]
+
+
+def test_fr_hlt_03_clip_overrun_is_bounded() -> None:
+    assert coerce_value("clip_overrun_s", 10) == 10.0
+    assert "clip_overrun_s" in problems({"clip_overrun_s": -1})

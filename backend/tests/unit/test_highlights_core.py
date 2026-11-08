@@ -332,13 +332,27 @@ def _words(n: int, last: str) -> list[str]:
     return [f"w{i}" for i in range(n - 1)] + [last]
 
 
-def test_units_are_sentences_not_segments_when_punctuated() -> None:
+def test_sentence_ends_come_from_punctuation_not_segments() -> None:
     # Segment 0 ends at a comma; the sentence ends in segment 1.
     segs = punctuated(
         [(0.0, _words(10, "ago,")), (10.0, _words(10, "time.")), (20.0, _words(5, "end."))]
     )
     index = hl.TranscriptIndex(segs)
-    assert index.units == [(0, 19), (20, 24)]
+    assert index.has_sentences
+    assert not index.is_sentence_end(9) and index.is_sentence_end(19)
+    assert index.next_sentence_end(9) == 19
+    assert index.sentence_start_before(15, not_before_s=0.0) == 0
+    assert index.sentence_start_before(15, not_before_s=5.0) == 15  # too far back: unchanged
+
+
+def test_owner_rule_segment_end_mid_sentence_extends_to_the_sentence_end() -> None:
+    # A proposal inside segment 0 ends at its comma; the sentence ends 10 s later.
+    segs = punctuated(
+        [(0.0, _words(25, "ago,")), (25.0, _words(10, "time.")), (35.0, _words(5, "x."))]
+    )
+    index = hl.TranscriptIndex(segs)
+    res = hl.snap_span(index, 0, 5, min_s=20, max_s=60, overrun_s=10)
+    assert res.span is not None and index.word_text(res.span.end_word) == "time."
 
 
 def test_owner_rule_finishes_the_sentence_past_max_within_overrun() -> None:
@@ -368,15 +382,7 @@ def test_owner_rule_start_moves_back_to_the_sentence_start() -> None:
     segs = punctuated([(0.0, _words(10, "x.")), (10.0, _words(8, "so,")), (18.0, _words(20, "y."))])
     index = hl.TranscriptIndex(segs)
     res = hl.snap_span(index, 20, 37, min_s=20, max_s=60, overrun_s=10)  # starts mid-sentence
-    assert res.span is not None and res.span.start_s == 10.0
-
-
-def test_owner_rule_short_passage_may_use_the_overrun_to_reach_min() -> None:
-    # 15 s sentence then a 50 s sentence: 65 s > max 60 but within the 10 s overrun.
-    segs = punctuated([(0.0, _words(15, "a.")), (15.0, _words(50, "b."))])
-    index = hl.TranscriptIndex(segs)
-    res = hl.snap_span(index, 0, 5, min_s=20, max_s=60, overrun_s=10)
-    assert res.span is not None and res.span.end_s == 65.0
+    assert res.span is not None and res.span.start_s == 10.0  # 8 s back, within the backtrack
 
 
 def test_owner_rule_huge_sentence_cuts_at_a_clause_end() -> None:

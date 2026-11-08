@@ -37,7 +37,12 @@ Phase 3 (FR-HLT-01..13) turns a transcript into 15 scored, non-overlapping clip 
 - Estimated NFR-P1 total for a 60-minute source: about 3.3 min of Whisper, 2–7 min of Gemma load and about 3 min of windows, or 9–13 minutes of the 15-minute budget.
 
 ## Update 2026-11-08: sentence snapping and subject headlines (owner feedback)
-- The owner saw clips that ended mid-sentence. Whisper segments often stop at a comma, so snapping to segment ends was not enough. `TranscriptIndex` now builds **sentence units** from word punctuation (. ? ! …). It falls back to segments only when a transcript has no sentence punctuation at all.
-- `snap_span` takes `overrun_s` (setting `clip_overrun_s`, default 10 s). A clip may end up to that far past `clip_max_s` so the last sentence finishes. If the sentence is still running beyond that, the clip ends at the previous sentence end. Only a single sentence longer than the whole limit is cut, preferring a clause end (, ; :). Length warnings on renders allow the overrun.
-- The on-screen headline is now the candidate's **title**, which prompt v2 asks for as the clip's subject in 3–8 words, instead of the opening line. `hook` stays as the opening line for review context. Prompts moved to `highlights-v2`, `claude-bundle-v2` and `hooks-v2`; the v1 files are kept for history.
-
+- **Problem.** The owner saw clips that ended mid-sentence. Whisper segments often stop at a comma. Worse, with `condition_on_previous_text=False` Whisper drops most punctuation and capitals: the owner's 18.5-minute video had 47 full stops in 3,204 words. Word timestamps have no gaps (p99 0.5 s), so pauses can't be read from them. Audio silences (`silencedetect`) fall mid-sentence too, because people pause while thinking. So neither pauses nor segments give reliable sentence ends.
+- **Transcript fix (ADR 0006).** A punctuated, topic-neutral style hint goes to faster-whisper as `hotwords`, which is repeated in every window. This is the setting `whisper_style_hint`. On 6 minutes of the owner's audio it raised full stops from 21 to 55 and capitalized words from 42 to 89, with no speed cost and no repetition loops. `condition_on_previous_text=True` gave the same punctuation, but it is what makes Whisper loop on long audio, so it stays off.
+- **Snapping.** The segment-based snap is kept as the base. A sentence refinement runs on top, using word punctuation (. ? ! …):
+  - The start moves back to its sentence start only if that is at most 8 s earlier.
+  - An end that is not a sentence end extends to the next sentence end, as long as the clip stays within `clip_max_s + clip_overrun_s`. The overrun defaults to 10 s.
+  - Otherwise the end pulls back to the last sentence end that keeps the clip at least `clip_min_s` long, else it keeps the segment end.
+  - The fallback word cut prefers a clause end (, ; :).
+  - A first version that used sentences as the only units moved clip starts back by up to a minute on sparsely punctuated transcripts. That is why sentences now refine the segment snap instead of replacing it.
+- **Headline.** The on-screen headline is now the candidate's **title**, which prompt v2 asks for as the clip's subject in 3–8 words, instead of the opening line. `hook` stays as the opening line for review context. Prompts are `highlights-v2`, `claude-bundle-v2` and `hooks-v2`; the v1 files are kept for history.

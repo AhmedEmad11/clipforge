@@ -118,51 +118,29 @@ def _ends_with(text: str, marks: tuple[str, ...]) -> bool:
 
 
 class TranscriptIndex:
-    """Word lookup plus the units clips snap to.
+    """Word -> segment lookup over segments that have words, plus sentence ends.
 
-    Units are sentences, split after words ending in . ? ! … (Whisper punctuates its output).
-    Whisper segments often stop mid-sentence (at a comma), so they are not used as boundaries
-    when the transcript is punctuated. A transcript with no sentence punctuation at all falls
-    back to one unit per segment."""
+    Sentence ends come from word punctuation (. ? ! …). Whisper segments often stop mid-sentence
+    (at a comma), so they are only the base granularity; `snap_span` refines clip ends to
+    sentence ends when the transcript is punctuated."""
 
     def __init__(self, segments: Sequence[Segment]) -> None:
         self.segments = speakable(segments)
         self._word_segment: dict[int, int] = {}
         self._words: dict[int, tuple[float, float]] = {}
         self._text: dict[int, str] = {}
-        ordered: list[int] = []
+        self.words: list[int] = []  # word indices in time order
         for pos, seg in enumerate(self.segments):
             for word in seg.words:
                 self._word_segment[word.idx] = pos
                 self._words[word.idx] = (word.start_s, word.end_s)
                 self._text[word.idx] = word.text
-                ordered.append(word.idx)
+                self.words.append(word.idx)
         self.min_word = min(self._word_segment) if self._word_segment else 0
         self.max_word = max(self._word_segment) if self._word_segment else -1
-        self.words = ordered  # word indices in time order
-        self.units: list[tuple[int, int]] = self._build_units()
-        self._word_unit: dict[int, int] = {}
-        for u, (first, last) in enumerate(self.units):
-            for pos in range(self._pos[first], self._pos[last] + 1):
-                self._word_unit[self.words[pos]] = u
-
-    def _build_units(self) -> list[tuple[int, int]]:
         self._pos = {idx: pos for pos, idx in enumerate(self.words)}
-        if not self.words:
-            return []
-        if not any(_ends_with(self._text[i], SENTENCE_END) for i in self.words):
-            return [(seg.words[0].idx, seg.words[-1].idx) for seg in self.segments]
-        units: list[tuple[int, int]] = []
-        first = self.words[0]
-        for i in self.words:
-            if _ends_with(self._text[i], SENTENCE_END):
-                units.append((first, i))
-                nxt = self._pos[i] + 1
-                if nxt < len(self.words):
-                    first = self.words[nxt]
-        if units and units[-1][1] != self.words[-1]:
-            units.append((first, self.words[-1]))  # trailing words without a full stop
-        return units
+        self._ends = [p for p, idx in enumerate(self.words) if self.is_sentence_end(idx)]
+        self.has_sentences = bool(self._ends)
 
     def __bool__(self) -> bool:
         return bool(self.segments)
@@ -170,20 +148,38 @@ class TranscriptIndex:
     def segment_of(self, word_idx: int) -> int:
         return self._word_segment[word_idx]
 
-    def unit_of(self, word_idx: int) -> int:
-        return self._word_unit[word_idx]
-
     def word_times(self, word_idx: int) -> tuple[float, float]:
         return self._words[word_idx]
 
     def word_text(self, word_idx: int) -> str:
         return self._text[word_idx]
 
-    def unit_start(self, u: int) -> float:
-        return self._words[self.units[u][0]][0]
+    def is_sentence_end(self, word_idx: int) -> bool:
+        return _ends_with(self._text[word_idx], SENTENCE_END)
 
-    def unit_end(self, u: int) -> float:
-        return self._words[self.units[u][1]][1]
+    def next_sentence_end(self, word_idx: int) -> int | None:
+        """The first sentence-ending word strictly after `word_idx`."""
+        k = bisect_right(self._ends, self._pos[word_idx])
+        return self.words[self._ends[k]] if k < len(self._ends) else None
+
+    def prev_sentence_end(self, word_idx: int, not_before_s: float) -> int | None:
+        """The last sentence-ending word before `word_idx` that ends at or after not_before_s."""
+        k = bisect_right(self._ends, self._pos[word_idx] - 1) - 1
+        if k < 0:
+            return None
+        idx = self.words[self._ends[k]]
+        return idx if self._words[idx][1] >= not_before_s else None
+
+    def sentence_start_before(self, word_idx: int, not_before_s: float) -> int:
+        """The first word of the sentence holding `word_idx` if it starts at or after
+        not_before_s; otherwise `word_idx` itself."""
+        pos = self._pos[word_idx]
+        if pos == 0 or self.is_sentence_end(self.words[pos - 1]):
+            return word_idx
+        k = bisect_right(self._ends, pos - 1) - 1
+        first_pos = self._ends[k] + 1 if k >= 0 else 0
+        first = self.words[first_pos]
+        return first if self._words[first][0] >= not_before_s else word_idx
 
     def seg_start(self, pos: int) -> float:
         return self.segments[pos].words[0].start_s
@@ -200,19 +196,58 @@ def snap_span(
     min_s: float = 20.0,
     max_s: float = 60.0,
     overrun_s: float = 0.0,
+    start_backtrack_s: float = 8.0,
 ) -> SnapResult:
-    """Map a proposed word range to whole sentences and a length near [min_s, max_s].
+    """Map a proposed word range to segment boundaries and a length within [min_s, max_s], then
+    refine both ends to sentence boundaries so a clip never ends mid-sentence when avoidable
+    (owner feedback, 2026-11-08).
 
-    A clip never ends while the speaker is mid-sentence (owner feedback, 2026-11-08): it may run
-    up to `overrun_s` past max_s to let the last sentence finish. Steps:
-    1. Start at the start of the sentence holding `start_word`, end at the end of the sentence
-       holding `end_word`.
-    2. Too short: add following sentences, then preceding ones, staying within max_s, and then
-       within max_s + overrun_s.
-    3. Too long: accept it if it ends within max_s + overrun_s. Otherwise end at the last
-       sentence end within max_s (or, if that is too short, the first one within the overrun).
-    4. Only when one sentence is longer than the whole limit: cut at the last clause end
-       (, ; :) within max_s, else at the last word ending within max_s. Never mid-word."""
+    Base (segments): start = start of the segment holding `start_word`; end = end of the segment
+    holding `end_word`. Too short: add following, then preceding segments within max_s. Too long:
+    drop trailing segments, else cut at the last word that ends within max_s.
+
+    Refinement (sentences, from punctuation): if the start is mid-sentence, move back to the
+    sentence start when that is at most `start_backtrack_s` earlier. If the end is not a sentence
+    end, extend to the next sentence end as long as the clip stays within max_s + overrun_s;
+    otherwise pull back to the last sentence end that keeps the clip at least min_s long;
+    otherwise keep the segment end. Never mid-word."""
+    base = _snap_segments(index, start_word, end_word, min_s=min_s, max_s=max_s)
+    if base.span is None or not index.has_sentences:
+        return base
+    span = base.span
+    first_word = index.sentence_start_before(span.start_word, span.start_s - start_backtrack_s)
+    start_s = index.word_times(first_word)[0]
+    limit = max_s + max(0.0, overrun_s)
+    last_word = span.end_word
+    if not index.is_sentence_end(last_word):
+        forward = index.next_sentence_end(last_word)
+        if forward is not None and index.word_times(forward)[1] - start_s <= limit:
+            last_word = forward
+        else:
+            back = index.prev_sentence_end(last_word, start_s + min_s)
+            if back is not None:
+                last_word = back
+    return SnapResult(
+        SnappedSpan(
+            start_word=first_word,
+            end_word=last_word,
+            start_s=start_s,
+            end_s=index.word_times(last_word)[1],
+        ),
+        None,
+        base.raw_start_s,
+        base.raw_end_s,
+    )
+
+
+def _snap_segments(
+    index: TranscriptIndex,
+    start_word: int,
+    end_word: int,
+    *,
+    min_s: float,
+    max_s: float,
+) -> SnapResult:
     if not index:
         return SnapResult(None, "the transcript has no words")
     if start_word > end_word:
@@ -223,74 +258,71 @@ def snap_span(
     start_word, end_word = max(start_word, lo), min(end_word, hi)
     raw_start = index.word_times(start_word)[0]
     raw_end = index.word_times(end_word)[1]
-    limit = max_s + max(0.0, overrun_s)
 
     def drop(reason: str) -> SnapResult:
         return SnapResult(None, reason, raw_start, raw_end)
 
-    first = index.unit_of(start_word)
-    last = index.unit_of(end_word)
-    n = len(index.units)
+    def keep(result: SnapResult) -> SnapResult:
+        return SnapResult(result.span, None, raw_start, raw_end)
 
-    def length(a: int, b: int) -> float:
-        return index.unit_end(b) - index.unit_start(a)
+    first = index.segment_of(start_word)
+    last = index.segment_of(end_word)
+    start_s = index.seg_start(first)
+    end_s = index.seg_end(last)
 
-    if length(first, last) < min_s:
-        for cap in (max_s, limit):
-            while length(first, last) < min_s and last + 1 < n and length(first, last + 1) <= cap:
-                last += 1
-            while length(first, last) < min_s and first > 0 and length(first - 1, last) <= cap:
-                first -= 1
-        if length(first, last) < min_s:
+    if end_s - start_s < min_s:
+        while (
+            end_s - start_s < min_s
+            and last + 1 < len(index.segments)
+            and index.seg_end(last + 1) - start_s <= max_s
+        ):
+            last += 1
+            end_s = index.seg_end(last)
+        while end_s - start_s < min_s and first > 0 and end_s - index.seg_start(first - 1) <= max_s:
+            first -= 1
+            start_s = index.seg_start(first)
+        if end_s - start_s < min_s:
             return drop(f"cannot reach the minimum length of {min_s:g}s near this passage")
-        return _span(index, first, last)
+        return keep(_span(index, first, last, None))
 
-    if length(first, last) <= limit:
-        return _span(index, first, last)
+    if end_s - start_s > max_s:
+        original_last = last
+        while last > first and index.seg_end(last) - start_s > max_s:
+            last -= 1
+        if index.seg_end(last) - start_s <= max_s and index.seg_end(last) - start_s >= min_s:
+            return keep(_span(index, first, last, None))
+        # Sentence-level trim is impossible or too short: cut at the last word within max_s.
+        cut: int | None = None
+        clause: int | None = None  # prefer ending at a clause end (, ; :) over a bare word
+        within = True
+        for pos in range(first, original_last + 1):
+            for word in index.segments[pos].words:
+                if word.end_s - start_s > max_s:
+                    within = False
+                    break
+                cut = word.idx
+                if word.end_s - start_s >= min_s and _ends_with(word.text, CLAUSE_END):
+                    clause = word.idx
+            if not within:
+                break
+        if clause is not None:
+            cut = clause
+        if cut is None or index.word_times(cut)[1] - start_s < min_s:
+            return drop(f"cannot fit this passage between {min_s:g}s and {max_s:g}s")
+        return keep(_span(index, first, index.segment_of(cut), cut))
 
-    # Too long even with the overrun: end at a sentence end.
-    candidates = [b for b in range(first, last + 1) if min_s <= length(first, b) <= limit]
-    within_max = [b for b in candidates if length(first, b) <= max_s]
-    if within_max:
-        return _span(index, first, within_max[-1])
-    if candidates:
-        return _span(index, first, candidates[0])
-
-    # A single sentence is longer than the limit: cut at a clause end, else at a word end.
-    start_s = index.unit_start(first)
-    clause: int | None = None
-    word_cut: int | None = None
-    for pos in range(index._pos[index.units[first][0]], index._pos[index.units[last][1]] + 1):
-        idx = index.words[pos]
-        end_s = index.word_times(idx)[1]
-        if end_s - start_s > max_s:
-            break
-        if end_s - start_s >= min_s:
-            word_cut = idx
-            if _ends_with(index.word_text(idx), CLAUSE_END):
-                clause = idx
-    cut = clause if clause is not None else word_cut
-    if cut is None:
-        return drop(f"cannot fit this passage between {min_s:g}s and {max_s:g}s")
-    return SnapResult(
-        SnappedSpan(
-            start_word=index.units[first][0],
-            end_word=cut,
-            start_s=start_s,
-            end_s=index.word_times(cut)[1],
-        ),
-        None,
-    )
+    return keep(_span(index, first, last, None))
 
 
-def _span(index: TranscriptIndex, first: int, last: int) -> SnapResult:
-    start_word = index.units[first][0]
-    end_word = index.units[last][1]
+def _span(index: TranscriptIndex, first: int, last: int, end_word: int | None) -> SnapResult:
+    start_word = index.segments[first].words[0].idx
+    if end_word is None:
+        end_word = index.segments[last].words[-1].idx
     return SnapResult(
         SnappedSpan(
             start_word=start_word,
             end_word=end_word,
-            start_s=index.word_times(start_word)[0],
+            start_s=index.seg_start(first),
             end_s=index.word_times(end_word)[1],
         ),
         None,

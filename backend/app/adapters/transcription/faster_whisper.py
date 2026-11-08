@@ -94,6 +94,8 @@ class FasterWhisperEngine:
             vad_filter=s.whisper_vad,
             # Off: feeding earlier text back in is what makes Whisper loop on long audio.
             condition_on_previous_text=False,
+            # Style hint for punctuation and capitals in every window (see config).
+            hotwords=s.whisper_style_hint or None,
             language=language,  # chosen per source, never auto-detected (FR-TRN-06)
         )
         return EngineOutput(

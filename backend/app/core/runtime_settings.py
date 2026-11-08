@@ -68,6 +68,15 @@ SPECS: tuple[SettingSpec, ...] = (
         note="A model that is not cached is downloaded on the next transcription.",
     ),
     _spec(
+        "whisper_style_hint",
+        "str",
+        "transcription",
+        "Whisper punctuation hint",
+        "A short, punctuated, topic-neutral sentence given to Whisper so the transcript keeps "
+        "full stops and capitals. Clips snap to sentence ends, so keep it. Empty disables it.",
+        note="Applies to the next transcription; re-transcribe a video to use it.",
+    ),
+    _spec(
         "whisper_device",
         "choice",
         "transcription",
@@ -206,8 +215,17 @@ WEIGHT_KEYS = (
 )
 
 
+OPTIONAL_TEXT_KEYS = frozenset({"whisper_style_hint"})  # empty text turns the feature off
+
+
 def _coerce(spec: SettingSpec, raw: Any) -> Any:
     kind = spec.kind
+    if spec.key in OPTIONAL_TEXT_KEYS:
+        if not isinstance(raw, str):
+            raise ValueError("must be text")
+        if len(raw.strip()) > 400:
+            raise ValueError("must be at most 400 characters")
+        return raw.strip()
     if kind in ("str", "url"):
         if not isinstance(raw, str) or not raw.strip():
             raise ValueError("must not be empty")
