@@ -68,6 +68,20 @@ Enable it with `systemctl --user enable --now ollama`. Containers reach it at `h
 | `make test` | Backend unit tests, integration tests (starts postgres/redis), frontend tests |
 | `make test-slow` | Also runs `slow`-marked tests |
 | `make api-types` | Regenerate the frontend API client from the running API |
+| `make backup` | Back up Postgres and the media folder (see Backup and restore) |
+| `make restore DUMP=<file>` | Restore a backup (asks for confirmation) |
+
+## Settings, disk and system status
+Most tuning is done in the app (Settings page, backed by `GET/PATCH /api/settings`, `POST /api/settings/reset`). Values are stored in the database and override the `CLIPFORGE_*` defaults in `.env`; a change applies to the next job (`docs/decisions/0010-runtime-settings.md`). `GET /api/system/disk` shows disk use per source, `POST /api/sources/{id}/cleanup` frees regenerable files, and `GET /api/system/status` reports queues, workers, free disk and Ollama.
+
+## Backup and restore
+```bash
+make backup                                 # ~/ClipForge/backups/clipforge-<stamp>.dump + -media.tar
+make backup BACKUP_ARGS="--no-media"        # database only
+make backup BACKUP_ARGS="--exclude-renders" # media without renders and extracted audio
+make restore DUMP=~/ClipForge/backups/clipforge-<stamp>.dump MEDIA=~/ClipForge/backups/clipforge-<stamp>-media.tar
+```
+`scripts/backup.sh --help` lists the options (`--dest`, `--host-dir`; `CLIPFORGE_BACKUP_DIR` sets the default folder). The postgres container must be running. `scripts/restore.sh DUMP --database NAME` restores into another database so you can inspect a backup without touching live data. Restore asks you to type the database name first. Output and inbox folders are plain files and are not archived. Daily use is described in `docs/WORKFLOW.md`; measured speed in `docs/PERFORMANCE.md`.
 
 ## Backend development
 ```bash

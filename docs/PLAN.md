@@ -119,6 +119,8 @@ Build in this order, with a test clip after each step:
 - Settings page polish (FR-SET-01).
 - Update all docs, and write a short "daily workflow" guide in `docs/WORKFLOW.md`.
 
+**Status (2026-11-08): backend and ops done, UI pending.** Done and tested: runtime settings API with database overrides (ADR 0010, migration 0009), disk report and cleanup, automatic re-extraction of a missing WAV, error-message review with a test that scans for weak messages, performance pass and `PERFORMANCE.md` (P1 about 14 of 15 min, P2 about 16 of 90 s, P3 under 1 s), `scripts/backup.sh` and `restore.sh` with `make backup`/`make restore`, system status endpoint, `WORKFLOW.md`. Left: the Settings, Disk usage and System pages in the frontend, and the end-to-end run on a real source that closes the phase.
+
 **Exit criteria:** the full loop runs end to end on a real source: source in, clips reviewed and downloaded, post links logged.
 
 ---

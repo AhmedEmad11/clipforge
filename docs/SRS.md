@@ -2,12 +2,13 @@
 
 | Field | Value |
 |---|---|
-| Version | 0.9 |
+| Version | 0.10 |
 | Owner | Ahmed Emad Mahfouz |
 | Status | Approved scope (2026-11-07) |
 | Related docs | `PLAN.md`, `AGENTS.md` |
 
 **Changelog**
+- 0.10 (2026-11-08): Phase 6 backend (ADR 0010). FR-SET-01 detailed: settings are stored in the database over the environment defaults, validated, resettable, and read when a job starts. NFR-R3 detailed: per-source disk breakdown, cleanup of the extracted audio and (optionally) old render versions, refused while work is queued or running; a missing `audio.wav` is re-extracted automatically. Added a system status endpoint and backup/restore scripts. Measured performance is recorded in `PERFORMANCE.md`.
 - 0.9 (2026-11-08): Phase 5 backend (ADR 0009). FR-REV-09 clarified: a clip that is `posted` keeps its file in the output folder (only `to_review` and `rejected` clips have none). Clip times are stored to the millisecond and clips shorter than 1 s are refused (FR-REV-03).
 - 0.8 (2026-11-08): Phase 4 rendering. FR-RND-02 now names a face detector port with UltraFace RFB-320 (ONNX, MIT) as the default implementation instead of MediaPipe, because MediaPipe is a few hundred MB of downloads on a metered connection (§9). Rendering runs on its own `render` queue and `worker-render` service. See ADR 0008.
 - 0.7 (2026-11-08): Arabic deferred. The owner judged Arabic transcripts from `large-v3-turbo` unusable and chose to focus the MVP on English. The language field, inbox `ar/`/`en/` folders, re-transcription and the RTL transcript viewer stay as built, but Arabic transcript quality, Arabic highlight prompts and Arabic captions (FR-RND-12) are out of MVP scope (§8, §9).
@@ -203,7 +204,7 @@ Review happens after rendering. Statuses: `to_review`, `kept`, `rejected`, `post
 
 | ID | Requirement | Priority |
 |---|---|---|
-| FR-SET-01 | Settings cover the Ollama URL and model, the Whisper model and device, default clip length, candidate count, scoring weights (including the agreement bonus), and caption style presets. | M |
+| FR-SET-01 | Settings cover the Ollama URL and model, the Whisper model, CPU model and device, default language, default clip length (min and max), candidate count (1 to 50), scoring weights (including the agreement bonus and overlap threshold), caption style presets (which ones the auto-variation cycles through), default layout, hook duration and auto-render. Values are validated (weights at least 0 and not all zero, min below max, http(s) URL, non-empty model names), stored in the database over the environment defaults, can be reset one by one or all, and take effect when the next job starts. Changing the Whisper model does not download anything; the UI warns when the chosen model is not cached and the download happens on the next transcription. | M |
 
 ---
 
@@ -234,7 +235,7 @@ All tables have `created_at` and `updated_at`. Times are stored in UTC.
 ### 6.2 Reliability
 - NFR-R1: Pipeline stages are idempotent and can be retried. A worker crash must not corrupt the database or leave partial files marked as done.
 - NFR-R2: Jobs have timeouts and a capped number of retries with backoff.
-- NFR-R3: Disk usage per source is shown, and intermediate files (WAV, frame samples) can be cleaned up.
+- NFR-R3: Disk usage per source is shown (original, audio, signals, renders, other, plus free space), and intermediate files (the extracted WAV; optionally superseded render versions) can be cleaned up. Cleanup never touches the original, current renders or the output folder, and is refused while a stage or render of that source is queued or running. A stage that needs the WAV recreates it when missing.
 
 ### 6.3 Maintainability
 - NFR-M1: Each pipeline stage is a separate module with a clear input/output contract, testable without the queue.
