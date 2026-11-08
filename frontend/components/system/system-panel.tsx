@@ -3,16 +3,23 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 
+import { DiskUsage } from "@/components/system/disk-usage";
 import { HealthStatus } from "@/components/system/health-status";
+import { DiskBar, OllamaLine, QueuesTable, Warnings } from "@/components/system/status-sections";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { describeApiError } from "@/lib/api/errors";
-import { enqueuePing, fetchHealth, fetchJob } from "@/lib/api/queries";
+import { enqueuePing, fetchJob } from "@/lib/api/queries";
+import { fetchSystemStatus, systemKeys } from "@/lib/api/settings";
 
 const FINISHED = new Set(["finished", "failed", "stopped", "canceled", "cancelled"]);
 
 export function SystemPanel() {
-  const health = useQuery({ queryKey: ["health"], queryFn: fetchHealth, refetchInterval: 5000 });
+  const health = useQuery({
+    queryKey: systemKeys.status,
+    queryFn: fetchSystemStatus,
+    refetchInterval: 5000,
+  });
 
   const ping = useMutation({
     mutationFn: () => enqueuePing(`ping-${Date.now()}`),
@@ -28,7 +35,7 @@ export function SystemPanel() {
   });
 
   return (
-    <div className="mx-auto max-w-2xl space-y-6">
+    <div className="mx-auto max-w-4xl space-y-6">
       <h1 className="text-2xl font-semibold tracking-tight">System</h1>
 
       <Card>
@@ -43,13 +50,54 @@ export function SystemPanel() {
               {describeApiError("Health check", health.error)}
             </p>
           )}
-          {health.data && <HealthStatus health={health.data} />}
+          {health.data && (
+            <div className="space-y-3">
+              <HealthStatus health={health.data} />
+              <OllamaLine ollama={health.data.ollama} />
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      {health.data && <Warnings warnings={health.data.warnings} />}
+
+      {health.data && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Queues</CardTitle>
+            <CardDescription>Jobs waiting and running, and workers listening.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <QueuesTable queues={health.data.queues} />
+          </CardContent>
+        </Card>
+      )}
+
+      {health.data && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Disk</CardTitle>
+            <CardDescription>Media volume.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <DiskBar disk={health.data.disk} />
+          </CardContent>
+        </Card>
+      )}
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Disk usage</CardTitle>
+          <CardDescription>Space used by each video, and what a cleanup can free.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <DiskUsage />
         </CardContent>
       </Card>
 
       <Card>
         <CardHeader>
-          <CardTitle>Queue</CardTitle>
+          <CardTitle>Test queue</CardTitle>
           <CardDescription>
             Send a no-op job through Redis to the worker and wait for the result.
           </CardDescription>
