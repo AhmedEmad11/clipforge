@@ -1,0 +1,188 @@
+[
+ {
+  "idx": 100,
+  "start_s": 0.5,
+  "end_s": 0.76,
+  "text": "So"
+ },
+ {
+  "idx": 101,
+  "start_s": 0.8,
+  "end_s": 1.06,
+  "text": "here"
+ },
+ {
+  "idx": 102,
+  "start_s": 1.1,
+  "end_s": 1.36,
+  "text": "is"
+ },
+ {
+  "idx": 103,
+  "start_s": 1.4,
+  "end_s": 1.66,
+  "text": "the"
+ },
+ {
+  "idx": 104,
+  "start_s": 1.7,
+  "end_s": 1.96,
+  "text": "thing,"
+ },
+ {
+  "idx": 105,
+  "start_s": 2.0,
+  "end_s": 2.26,
+  "text": "nobody"
+ },
+ {
+  "idx": 106,
+  "start_s": 2.3,
+  "end_s": 2.56,
+  "text": "told"
+ },
+ {
+  "idx": 107,
+  "start_s": 2.6,
+  "end_s": 2.86,
+  "text": "me"
+ },
+ {
+  "idx": 108,
+  "start_s": 2.9,
+  "end_s": 3.16,
+  "text": "this"
+ },
+ {
+  "idx": 109,
+  "start_s": 3.2,
+  "end_s": 3.46,
+  "text": "at"
+ },
+ {
+  "idx": 110,
+  "start_s": 3.5,
+  "end_s": 3.76,
+  "text": "first."
+ },
+ {
+  "idx": 111,
+  "start_s": 3.8,
+  "end_s": 4.06,
+  "text": "When"
+ },
+ {
+  "idx": 112,
+  "start_s": 4.1,
+  "end_s": 4.36,
+  "text": "you"
+ },
+ {
+  "idx": 113,
+  "start_s": 4.4,
+  "end_s": 4.66,
+  "text": "lift"
+ },
+ {
+  "idx": 114,
+  "start_s": 4.7,
+  "end_s": 4.96,
+  "text": "heavy"
+ },
+ {
+  "idx": 115,
+  "start_s": 5.0,
+  "end_s": 5.26,
+  "text": "you"
+ },
+ {
+  "idx": 116,
+  "start_s": 5.3,
+  "end_s": 5.56,
+  "text": "grow!"
+ },
+ {
+  "idx": 117,
+  "start_s": 6.8,
+  "end_s": 7.06,
+  "text": "But"
+ },
+ {
+  "idx": 118,
+  "start_s": 7.1,
+  "end_s": 7.36,
+  "text": "then\u2014"
+ },
+ {
+  "idx": 119,
+  "start_s": 7.4,
+  "end_s": 7.66,
+  "text": "wait,"
+ },
+ {
+  "idx": 120,
+  "start_s": 7.7,
+  "end_s": 7.96,
+  "text": "really?"
+ },
+ {
+  "idx": 121,
+  "start_s": 8.0,
+  "end_s": 8.26,
+  "text": "Yes,"
+ },
+ {
+  "idx": 122,
+  "start_s": 8.3,
+  "end_s": 8.56,
+  "text": "absolutely,"
+ },
+ {
+  "idx": 123,
+  "start_s": 8.6,
+  "end_s": 8.86,
+  "text": "it"
+ },
+ {
+  "idx": 124,
+  "start_s": 8.9,
+  "end_s": 9.16,
+  "text": "is"
+ },
+ {
+  "idx": 125,
+  "start_s": 9.2,
+  "end_s": 9.46,
+  "text": "{"
+ },
+ {
+  "idx": 126,
+  "start_s": 9.5,
+  "end_s": 9.76,
+  "text": "true"
+ },
+ {
+  "idx": 127,
+  "start_s": 9.8,
+  "end_s": 10.06,
+  "text": "}"
+ },
+ {
+  "idx": 128,
+  "start_s": 10.1,
+  "end_s": 10.36,
+  "text": "\\"
+ },
+ {
+  "idx": 129,
+  "start_s": 10.4,
+  "end_s": 10.66,
+  "text": "and"
+ },
+ {
+  "idx": 130,
+  "start_s": 10.7,
+  "end_s": 10.96,
+  "text": "done"
+ }
+]
