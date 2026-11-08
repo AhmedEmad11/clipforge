@@ -308,3 +308,103 @@ def test_fr_hlt_05_outcomes_follow_input_order_and_empty() -> None:
     assert hl.merge_candidates([]) == []
     items = [item("x", "gemma", 10, 0, 30), item("y", "gemma", 90, 100, 130)]
     assert [o.key for o in hl.merge_candidates(items)] == ["x", "y"]
+
+
+# ---- sentence-aware snapping (owner feedback 2026-11-08: never end mid-sentence) --------------
+
+
+def punctuated(spec: list[tuple[float, list[str]]], word_s: float = 1.0) -> list[Segment]:
+    """Segments from (start, words); each word lasts word_s. Punctuation lives on the words, so
+    sentences can span segments the way Whisper splits them at commas."""
+    segments: list[Segment] = []
+    idx = 0
+    for n, (start, words) in enumerate(spec):
+        seg = Segment(n, start, start + len(words) * word_s, " ".join(words))
+        for i, text in enumerate(words):
+            t = start + i * word_s
+            seg.words.append(Word(idx, t, t + word_s, text, None))
+            idx += 1
+        segments.append(seg)
+    return segments
+
+
+def _words(n: int, last: str) -> list[str]:
+    return [f"w{i}" for i in range(n - 1)] + [last]
+
+
+def test_units_are_sentences_not_segments_when_punctuated() -> None:
+    # Segment 0 ends at a comma; the sentence ends in segment 1.
+    segs = punctuated(
+        [(0.0, _words(10, "ago,")), (10.0, _words(10, "time.")), (20.0, _words(5, "end."))]
+    )
+    index = hl.TranscriptIndex(segs)
+    assert index.units == [(0, 19), (20, 24)]
+
+
+def test_owner_rule_finishes_the_sentence_past_max_within_overrun() -> None:
+    # One sentence runs 0..30 s, the next 30..66 s. A proposal ending at 50 s is mid-sentence.
+    segs = punctuated(
+        [(0.0, _words(30, "one.")), (30.0, _words(20, "still,")), (50.0, _words(16, "two."))]
+    )
+    index = hl.TranscriptIndex(segs)
+    res = hl.snap_span(index, 0, 49, min_s=20, max_s=60, overrun_s=10)
+    assert res.span is not None
+    assert res.span.end_s == 66.0 and index.word_text(res.span.end_word) == "two."
+    # Without an overrun it ends at the previous sentence end instead of mid-sentence.
+    strict = hl.snap_span(index, 0, 49, min_s=20, max_s=60, overrun_s=0)
+    assert strict.span is not None and strict.span.end_s == 30.0
+
+
+def test_owner_rule_never_ends_mid_sentence_when_overrun_is_not_enough() -> None:
+    # Sentences: 0..25, 25..50, 50..85 (35 s). Proposal covers all; 85 > 60 + 10.
+    segs = punctuated([(0.0, _words(25, "a.")), (25.0, _words(25, "b.")), (50.0, _words(35, "c."))])
+    index = hl.TranscriptIndex(segs)
+    res = hl.snap_span(index, 0, 84, min_s=20, max_s=60, overrun_s=10)
+    assert res.span is not None
+    assert res.span.end_s == 50.0 and index.word_text(res.span.end_word) == "b."
+
+
+def test_owner_rule_start_moves_back_to_the_sentence_start() -> None:
+    segs = punctuated([(0.0, _words(10, "x.")), (10.0, _words(8, "so,")), (18.0, _words(20, "y."))])
+    index = hl.TranscriptIndex(segs)
+    res = hl.snap_span(index, 20, 37, min_s=20, max_s=60, overrun_s=10)  # starts mid-sentence
+    assert res.span is not None and res.span.start_s == 10.0
+
+
+def test_owner_rule_short_passage_may_use_the_overrun_to_reach_min() -> None:
+    # 15 s sentence then a 50 s sentence: 65 s > max 60 but within the 10 s overrun.
+    segs = punctuated([(0.0, _words(15, "a.")), (15.0, _words(50, "b."))])
+    index = hl.TranscriptIndex(segs)
+    res = hl.snap_span(index, 0, 5, min_s=20, max_s=60, overrun_s=10)
+    assert res.span is not None and res.span.end_s == 65.0
+
+
+def test_owner_rule_huge_sentence_cuts_at_a_clause_end() -> None:
+    words = [f"w{i}" for i in range(100)]
+    words[39] = "pause,"
+    words[99] = "end."
+    index = hl.TranscriptIndex(punctuated([(0.0, words)]))
+    res = hl.snap_span(index, 0, 99, min_s=20, max_s=60, overrun_s=10)
+    assert res.span is not None and index.word_text(res.span.end_word) == "pause,"
+
+
+def test_owner_rule_never_mid_word_and_within_limits_for_any_input() -> None:
+    segs = punctuated(
+        [
+            (0.0, _words(7, "a,")),
+            (7.0, _words(11, "b.")),
+            (18.0, _words(13, "c?")),
+            (31.0, _words(30, "d,")),
+            (61.0, _words(9, "e!")),
+            (70.0, _words(4, "f")),
+        ]
+    )
+    index = hl.TranscriptIndex(segs)
+    starts = {w.start_s for s in segs for w in s.words}
+    ends = {w.end_s for s in segs for w in s.words}
+    for a in range(0, 74, 3):
+        for b in range(a, 74, 3):
+            span = hl.snap_span(index, a, b, min_s=20, max_s=60, overrun_s=10).span
+            if span is not None:
+                assert span.start_s in starts and span.end_s in ends
+                assert 20.0 <= span.duration_s <= 70.0

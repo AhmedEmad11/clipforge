@@ -17,7 +17,7 @@
           "type": "integer"
         },
         "title": {
-          "description": "Short descriptive title.",
+          "description": "The clip's subject as a short on-screen headline (3 to 8 words).",
           "maxLength": 200,
           "minLength": 1,
           "title": "Title",

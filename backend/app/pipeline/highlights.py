@@ -79,6 +79,7 @@ class ScoringContext:
     weights: hl.Weights
     min_s: float
     max_s: float
+    overrun_s: float = 0.0
 
     @classmethod
     def build(
@@ -95,6 +96,7 @@ class ScoringContext:
             ),
             min_s=settings.clip_min_s,
             max_s=settings.clip_max_s,
+            overrun_s=settings.clip_overrun_s,
         )
 
 
@@ -132,7 +134,12 @@ def build_candidate(
         )
     else:
         snap = hl.snap_span(
-            ctx.index, proposal.start_word, proposal.end_word, min_s=ctx.min_s, max_s=ctx.max_s
+            ctx.index,
+            proposal.start_word,
+            proposal.end_word,
+            min_s=ctx.min_s,
+            max_s=ctx.max_s,
+            overrun_s=ctx.overrun_s,
         )
     common = {
         "source_id": source_id,

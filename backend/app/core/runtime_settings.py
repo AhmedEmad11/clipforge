@@ -102,6 +102,16 @@ SPECS: tuple[SettingSpec, ...] = (
         maximum=600,
     ),
     _spec(
+        "clip_overrun_s",
+        "float",
+        "highlights",
+        "Allowed overrun to finish a sentence (s)",
+        "A clip may run this much past the longest length so the speaker can finish the "
+        "sentence. Clips never end mid-sentence when a sentence end is within reach.",
+        minimum=0,
+        maximum=60,
+    ),
+    _spec(
         "highlight_top_n",
         "int",
         "highlights",

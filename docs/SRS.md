@@ -2,12 +2,13 @@
 
 | Field | Value |
 |---|---|
-| Version | 0.10 |
+| Version | 0.11 |
 | Owner | Ahmed Emad Mahfouz |
 | Status | Approved scope (2026-11-07) |
 | Related docs | `PLAN.md`, `AGENTS.md` |
 
 **Changelog**
+- 0.11 (2026-11-08): Owner feedback on the first real clips. FR-HLT-02/03: clips snap to whole sentences (from Whisper's punctuation, not its segments) and never end while the speaker is mid-sentence; a clip may run up to `clip_overrun_s` (default 10 s) past the maximum to let the last sentence finish. FR-RND-06: the on-screen headline is the clip's subject (its title), not its first sentence. Prompts are now highlights-v2, claude-bundle-v2 and hooks-v2.
 - 0.10 (2026-11-08): Phase 6 backend (ADR 0010). FR-SET-01 detailed: settings are stored in the database over the environment defaults, validated, resettable, and read when a job starts. NFR-R3 detailed: per-source disk breakdown, cleanup of the extracted audio and (optionally) old render versions, refused while work is queued or running; a missing `audio.wav` is re-extracted automatically. Added a system status endpoint and backup/restore scripts. Measured performance is recorded in `PERFORMANCE.md`.
 - 0.9 (2026-11-08): Phase 5 backend (ADR 0009). FR-REV-09 clarified: a clip that is `posted` keeps its file in the output folder (only `to_review` and `rejected` clips have none). Clip times are stored to the millisecond and clips shorter than 1 s are refused (FR-REV-03).
 - 0.8 (2026-11-08): Phase 4 rendering. FR-RND-02 now names a face detector port with UltraFace RFB-320 (ONNX, MIT) as the default implementation instead of MediaPipe, because MediaPipe is a few hundred MB of downloads on a metered connection (§9). Rendering runs on its own `render` queue and `worker-render` service. See ADR 0008.
@@ -144,8 +145,8 @@ Priority: **M** = must (MVP), **S** = should (MVP if time allows), **C** = could
 | ID | Requirement | Priority |
 |---|---|---|
 | FR-HLT-01 | The transcript is split into overlapping windows that fit the LLM context. The LLM proposes candidate segments, each with start/end word indices, a title, a reason, and a suggested hook line. | M |
-| FR-HLT-02 | Candidate boundaries snap to sentence or word boundaries. A clip must never start or end mid-word. | M |
-| FR-HLT-03 | Candidate length must fall within the configured range (default 20–60 seconds). | M |
+| FR-HLT-02 | Candidate boundaries snap to whole sentences (sentence ends come from the transcript punctuation; Whisper segments are not used as boundaries because they often stop at a comma). A clip never ends while the speaker is mid-sentence, and never starts or ends mid-word. Only a single sentence longer than the whole limit is cut, at a clause end if possible. | M |
+| FR-HLT-03 | Candidate length falls within the configured range (default 20–60 seconds), except that a clip may run up to `clip_overrun_s` past the maximum (default 10 s) so its last sentence can finish. If the sentence still has not ended by then, the clip ends at the previous sentence end. | M |
 | FR-HLT-04 | Each candidate gets a **score** from 0 to 100. The score combines the LLM rating (hook strength, self-contained idea, payoff, surprise) with signal features (audio loudness peaks, speech rate). The weights are configurable. | M |
 | FR-HLT-05 | Candidates from all origins merge into one list. A candidate that overlaps a better-scored candidate by more than X% (default 50%) is removed, keeping the higher score. | M |
 | FR-HLT-06 | The number of candidates kept per source is configurable (default top 15). | M |
@@ -166,7 +167,7 @@ Priority: **M** = must (MVP), **S** = should (MVP if time allows), **C** = could
 | FR-RND-03 | Layout modes: `auto-crop` (default), `fit-blur` (the full 16:9 frame over a blurred fill, the fallback layout) and `split` (two speakers stacked). The owner can change the mode per clip. | M (`split` = S) |
 | FR-RND-04 | **Captions:** word-by-word or phrase-by-phrase animated captions are generated as an ASS subtitle file from the word timestamps and burned in. Caption text is editable. | M |
 | FR-RND-05 | **Caption styles:** at least 3 presets (font, size, color, highlight color, position, uppercase on/off). The style can be set per clip or **varied automatically** across clips in a batch. | M |
-| FR-RND-06 | **Hook overlay:** the hook text shows at the top for the first N seconds (default 3), with a configurable style. | M |
+| FR-RND-06 | **Headline overlay:** a short headline naming the clip's **subject** (by default the candidate title, written by the LLM as a 3–8 word on-screen headline, not the clip's first sentence) shows at the top for the first N seconds (default 3), with a configurable style. The owner can edit it per clip. | M |
 | FR-RND-07 | Audio is loudness-normalized (EBU R128, target around −14 LUFS). | M |
 | FR-RND-08 | **Export:** H.264 + AAC MP4 at 1080×1920 and 30 fps (60 fps if the source is 60), with per-platform max-duration warnings for TikTok, Shorts and Reels. | M |
 | FR-RND-09 | Re-cutting a clip creates a new **version**. Earlier versions are kept until the owner deletes them. | M |

@@ -21,7 +21,11 @@ class CandidateProposal(BaseModel):
 
     start_word: int = Field(ge=0, description="Global index of the first word of the clip.")
     end_word: int = Field(ge=0, description="Global index of the last word of the clip.")
-    title: str = Field(min_length=1, max_length=200, description="Short descriptive title.")
+    title: str = Field(
+        min_length=1,
+        max_length=200,
+        description="The clip's subject as a short on-screen headline (3 to 8 words).",
+    )
     hook: str = Field(
         min_length=1,
         max_length=400,

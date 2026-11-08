@@ -88,7 +88,9 @@ def test_fr_hlt_07_window_prompt_renders_every_placeholder() -> None:
     assert "[0-4] 00:00 hello" in text
     assert "20 to 60 seconds" in text and "up to 5 passages" in text
     assert "00:00 to 01:05" in text and "words 0 to 4" in text
-    assert loader.PROMPT_VERSION == "highlights-v1"
+    assert loader.PROMPT_VERSION == "highlights-v2"
+    # v2: the title is the on-screen subject headline; never end mid-sentence
+    assert "SUBJECT of the clip" in text and "mid-sentence" in text
 
 
 def test_fr_hlt_10_bundle_renders_schema_and_instructions() -> None:

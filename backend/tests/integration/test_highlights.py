@@ -71,7 +71,7 @@ def test_fr_hlt_golden_candidates_from_canned_llm(
     assert run["status"] == "done", run
     out = run["output_ref"]
     assert (out["windows"], out["proposals"], out["kept"]) == (2, 7, 4)
-    assert out["model"] == "fake-gemma" and out["prompt_version"] == "highlights-v1"
+    assert out["model"] == "fake-gemma" and out["prompt_version"] == "highlights-v2"
     assert len(llm.prompts) == 2
     assert "[0-5] 00:00 w0 w1 w2 w3 w4 w5" in llm.prompts[0]  # FR-HLT-01 line format
     assert "[96-101] 02:40" in llm.prompts[1] and "[0-5] 00:00" not in llm.prompts[1]
@@ -260,7 +260,7 @@ def test_fr_hlt_10_bundle_download(client: TestClient, monkeypatch: pytest.Monke
     assert f"clipforge-claude-bundle-{sid[:8]}.md" in res.headers["content-disposition"]
     assert res.headers["content-disposition"].startswith("attachment")
     text = res.text
-    assert "claude-bundle-v1" in text and "talk.mp4" in text
+    assert "claude-bundle-v2" in text and "talk.mp4" in text
     assert "[0-5] 00:00 w0 w1 w2 w3 w4 w5" in text and "[210-215] 05:50" in text  # full transcript
     assert "best 15 passages" in text and "ONLY a JSON document" in text
     assert '"hook_strength"' in text  # the exact schema
@@ -301,7 +301,7 @@ def test_fr_hlt_11_import_valid_merges_with_gemma_and_agrees(
         assert winner["score"] == pytest.approx(before["A"]["score"] + 10)
     new = by_title["Claude new"]
     assert new["origin"] == "claude_import" and new["model"] == "claude (manual import)"
-    assert new["prompt_version"] == "claude-bundle-v1"
+    assert new["prompt_version"] == "claude-bundle-v2"
     assert 20.0 <= new["end_s"] - new["start_s"] <= 60.0
     # the dropped duplicate is explained in the full list
     everything = {c["title"]: c for c in candidates(client, sid, all_=True)}

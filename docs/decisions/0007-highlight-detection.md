@@ -36,3 +36,8 @@ Phase 3 (FR-HLT-01..13) turns a transcript into 15 scored, non-overlapping clip 
 - Keeping Gemma resident while Whisper runs was tested. VRAM peaked at 11.8/12.3 GB and Whisper slowed from 197 s to 373 s on a 60-minute source, so the unload-before-Whisper design stays.
 - Estimated NFR-P1 total for a 60-minute source: about 3.3 min of Whisper, 2–7 min of Gemma load and about 3 min of windows, or 9–13 minutes of the 15-minute budget.
 
+## Update 2026-11-08: sentence snapping and subject headlines (owner feedback)
+- The owner saw clips that ended mid-sentence. Whisper segments often stop at a comma, so snapping to segment ends was not enough. `TranscriptIndex` now builds **sentence units** from word punctuation (. ? ! …). It falls back to segments only when a transcript has no sentence punctuation at all.
+- `snap_span` takes `overrun_s` (setting `clip_overrun_s`, default 10 s). A clip may end up to that far past `clip_max_s` so the last sentence finishes. If the sentence is still running beyond that, the clip ends at the previous sentence end. Only a single sentence longer than the whole limit is cut, preferring a clause end (, ; :). Length warnings on renders allow the overrun.
+- The on-screen headline is now the candidate's **title**, which prompt v2 asks for as the clip's subject in 3–8 words, instead of the opening line. `hook` stays as the opening line for review context. Prompts moved to `highlights-v2`, `claude-bundle-v2` and `hooks-v2`; the v1 files are kept for history.
+

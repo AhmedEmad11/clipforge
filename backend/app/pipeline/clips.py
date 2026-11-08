@@ -42,7 +42,10 @@ def render_job_id(version_id: UUID, attempt: int) -> str:
 def request_warnings(duration_s: float, settings: Settings) -> list[dict[str, Any]]:
     """Platform limits (FR-RND-08) and the usual length range, for a requested clip length."""
     out = platform_warnings(duration_s, settings.platform_limits)
-    extra = length_warning(duration_s, settings.clip_min_s, settings.clip_max_s)
+    # Running into the allowed overrun to finish a sentence is expected, not a warning.
+    extra = length_warning(
+        duration_s, settings.clip_min_s, settings.clip_max_s + settings.clip_overrun_s
+    )
     if extra:
         out.append(extra)
     return out
@@ -134,7 +137,9 @@ def create_missing_clips(
                 caption_style=rotate_style(
                     str(source_id), position, settings.caption_styles_enabled
                 ),
-                hook_text=cand.hook,
+                # The big top text names the clip's subject (its title), not its first
+                # sentence (owner feedback 2026-11-08). Fall back to the hook if untitled.
+                hook_text=cand.title or cand.hook,
                 caption_overrides=None,
                 thumbnail_time_s=None,
             )

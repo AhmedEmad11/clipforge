@@ -8,11 +8,12 @@ from pathlib import Path
 from typing import Any
 
 PROMPTS_DIR = Path(__file__).parent / "highlights"
-PROMPT_VERSION = "highlights-v1"  # Gemma window prompt: highlights/v1.txt
-BUNDLE_VERSION = "claude-bundle-v1"  # Ask Claude bundle: highlights/claude_bundle_v1.md
+# v2 (2026-11-08): the title is the clip subject as an on-screen headline; never end mid-sentence.
+PROMPT_VERSION = "highlights-v2"  # Gemma window prompt: highlights/v2.txt
+BUNDLE_VERSION = "claude-bundle-v2"  # Ask Claude bundle: highlights/claude_bundle_v2.md
 SCHEMA_FILE = PROMPTS_DIR / "candidates.schema.json"
 HOOKS_DIR = Path(__file__).parent / "hooks"
-HOOKS_PROMPT_VERSION = "hooks-v1"  # hooks/v1.txt
+HOOKS_PROMPT_VERSION = "hooks-v2"  # hooks/v2.txt
 HOOKS_SCHEMA_FILE = HOOKS_DIR / "hooks.schema.json"
 _PLACEHOLDER = re.compile(r"\{\{(\w+)\}\}")
 
@@ -48,7 +49,7 @@ def render_hooks_prompt(
 ) -> str:
     note = f' (its current hook is: "{current_hook}")' if current_hook else ""
     return render(
-        (HOOKS_DIR / "v1.txt").read_text(encoding="utf-8"),
+        (HOOKS_DIR / "v2.txt").read_text(encoding="utf-8"),
         {
             "transcript": transcript,
             "language": language,
@@ -75,7 +76,7 @@ def render_window_prompt(
     max_candidates: int,
 ) -> str:
     return render(
-        _read("v1.txt"),
+        _read("v2.txt"),
         {
             "transcript": transcript,
             "first_word": first_word,
@@ -102,7 +103,7 @@ def render_claude_bundle(
     last_word: int,
 ) -> str:
     return render(
-        _read("claude_bundle_v1.md"),
+        _read("claude_bundle_v2.md"),
         {
             "version": BUNDLE_VERSION,
             "title": title,

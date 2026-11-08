@@ -141,7 +141,8 @@ def test_fr_rnd_01_detection_creates_a_clip_and_a_queued_render_per_kept_candida
         assert clip["status"] == "to_review" and clip["candidate_id"] == cand["id"]
         assert v["version"] == 1 and v["render_status"] == "queued"
         assert (v["start_s"], v["end_s"]) == (cand["start_s"], cand["end_s"])
-        assert v["hook_text"] == cand["hook"] and v["layout"] == "auto_crop"
+        # The on-screen headline is the clip subject (title), not the opening line.
+        assert v["hook_text"] == cand["title"] and v["layout"] == "auto_crop"
         assert v["video_url"] is None
     styles = [c["current_version"]["caption_style"] for c in listed]
     assert all(a != b for a, b in zip(styles, styles[1:], strict=False))  # FR-RND-05
@@ -180,7 +181,7 @@ def test_fr_rnd_01_import_adding_a_candidate_renders_only_the_new_one(
     after = clips(client, sid)
     assert len(after) == len(before) + 1
     new = next(c for c in after if c["id"] not in before)
-    assert new["current_version"]["hook_text"] == "A new one"
+    assert new["current_version"]["hook_text"] == "Far away"  # the title is the headline
     assert queued_jobs() == 5
 
 

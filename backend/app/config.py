@@ -64,6 +64,9 @@ class Settings(BaseSettings):
     highlight_max_per_window: int = 5
     clip_min_s: float = 20.0
     clip_max_s: float = 60.0
+    # A clip may run this far past clip_max_s so the last sentence can finish (never cut a
+    # speaker mid-sentence; owner feedback 2026-11-08).
+    clip_overrun_s: float = 10.0
     highlight_top_n: int = 15
     highlight_dedup_threshold: float = 0.5  # overlap / shorter duration above which one is dropped
     highlight_agreement_bonus: float = 10.0  # score points, applied once (FR-HLT-12)

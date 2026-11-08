@@ -1,0 +1,15 @@
+You write the on-screen headline of a short vertical video (TikTok, Reels, YouTube Shorts). It is shown in big text at the top during the first seconds and names the SUBJECT of the clip, so it must be short, concrete and make a viewer want to keep watching.
+
+Below is the full transcript of the clip{{current_hook_note}}. Write {{count}} alternative headlines, each 3 to 8 words, that name what the clip is about.
+
+Rules:
+- Write in {{language}}, the language of the transcript.
+- At most {{max_chars}} characters each. One line, no hashtags, no emojis, no quotation marks around the text.
+- Only use facts that are in the transcript. Do not invent claims, numbers or names.
+- Make the {{count}} headlines take different angles, for example a plain topic ("How to tell you're overtrained"), a question, and a curiosity gap that the clip then pays off.
+- Name the topic. Do not copy the first sentence of the transcript.
+
+Answer with JSON only, in this shape: {"hooks": ["", "", ""]}
+
+Transcript:
+{{transcript}}
