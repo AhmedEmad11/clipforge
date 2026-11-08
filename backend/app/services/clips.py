@@ -19,16 +19,20 @@ from app.core.render_plan import (
     VersionView,
     pick_current,
 )
+from app.core.review import MIN_CLIP_S, output_state, round_time
 from app.models.candidate import Candidate
 from app.models.clip import Clip, ClipVersion
+from app.models.post_link import PostLink
 from app.models.source import Source
 from app.pipeline.clips import create_version, enqueue_render
+from app.pipeline.output import sync_output
 from app.schemas.clips import (
     CaptionStyleOption,
     ClipDetail,
     ClipOut,
     ClipVersionOut,
     LayoutOption,
+    PostLinkOut,
     RecutRequest,
     RenderOptions,
     RenderWarning,
@@ -68,6 +72,36 @@ def version_out(v: ClipVersion) -> ClipVersionOut:
     )
 
 
+def post_link_out(link: PostLink) -> PostLinkOut:
+    return PostLinkOut(
+        id=link.id,
+        clip_id=link.clip_id,
+        platform=link.platform,
+        url=link.url,
+        posted_at=link.posted_at,
+        created_at=link.created_at,
+    )
+
+
+def clip_fields(clip: Clip, cand: Candidate | None) -> dict[str, Any]:
+    """Fields shared by every clip response (the caller adds version info)."""
+    return {
+        "id": clip.id,
+        "source_id": clip.source_id,
+        "candidate_id": clip.candidate_id,
+        "origin": clip.origin,
+        "status": clip.status,
+        "notes": clip.notes,
+        "reject_reason": clip.reject_reason,
+        "created_at": clip.created_at,
+        "title": clip.title or (cand.title if cand else None),
+        "score": cand.score if cand else None,
+        "rank": cand.rank if cand else None,
+        "output_path": clip.output_path,
+        "output_state": output_state(clip.status, clip.output_path),
+    }
+
+
 def current_version(clip: Clip) -> ClipVersion | None:
     picked = pick_current([VersionView(v.version, v.render_status) for v in clip.versions])
     return next((v for v in clip.versions if picked and v.version == picked.version), None)
@@ -96,15 +130,7 @@ class ClipService:
     def _out(self, clip: Clip, cand: Candidate | None) -> dict[str, Any]:
         cur = current_version(clip)
         return {
-            "id": clip.id,
-            "source_id": clip.source_id,
-            "candidate_id": clip.candidate_id,
-            "status": clip.status,
-            "notes": clip.notes,
-            "created_at": clip.created_at,
-            "title": cand.title if cand else None,
-            "score": cand.score if cand else None,
-            "rank": cand.rank if cand else None,
+            **clip_fields(clip, cand),
             "version_count": len(clip.versions),
             "current_version": version_out(cur) if cur else None,
         }
@@ -137,11 +163,16 @@ class ClipService:
         )
         return [ClipOut(**self._out(clip, cand)) for clip, cand in rows]
 
-    def get_clip(self, clip_id: UUID) -> ClipDetail:
+    def get_clip(self, clip_id: UUID, *, output_error: str | None = None) -> ClipDetail:
         clip = self._clip(clip_id)
+        links = self.session.scalars(
+            select(PostLink).where(PostLink.clip_id == clip_id).order_by(PostLink.posted_at)
+        )
         return ClipDetail(
             **self._out(clip, self._candidate(clip)),
             versions=[version_out(v) for v in sorted(clip.versions, key=lambda v: -v.version)],
+            post_links=[post_link_out(link) for link in links],
+            output_error=output_error,
         )
 
     def recut(self, clip_id: UUID, req: RecutRequest) -> ClipVersionOut:
@@ -153,10 +184,14 @@ class ClipService:
         if base is None:  # cannot happen: a clip is created with version 1
             raise ConflictError("This clip has no versions to copy settings from")
         sent = req.model_fields_set
-        start_s = req.start_s if req.start_s is not None else base.start_s
-        end_s = req.end_s if req.end_s is not None else base.end_s
+        # Times are kept to the millisecond. The UI steps by 0.1 s or one word; word edges are
+        # not multiples of 0.1 s, so no coarser grid is enforced (ADR 0009).
+        start_s = round_time(req.start_s if req.start_s is not None else base.start_s)
+        end_s = round_time(req.end_s if req.end_s is not None else base.end_s)
         if end_s <= start_s:
             raise InvalidRequestError("The end time must be after the start time.")
+        if end_s - start_s < MIN_CLIP_S:
+            raise InvalidRequestError(f"A clip must be at least {MIN_CLIP_S:g} second long.")
         if source.duration_s is not None and end_s > source.duration_s + MEDIA_TOLERANCE_S:
             raise InvalidRequestError(
                 f"The end time is past the end of the video ({source.duration_s:.1f}s)."
@@ -206,6 +241,9 @@ class ClipService:
             raise ConflictError("This version is still rendering. Wait for it to finish.")
         paths = [version.output_path, version.thumbnail_path]
         self.session.delete(version)
+        self.session.flush()
+        self.session.refresh(clip)
+        sync_output(self.session, clip, self.settings, self.storage)  # file follows the newest
         self.session.commit()
         for rel in paths:
             if rel:

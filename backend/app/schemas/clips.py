@@ -9,6 +9,8 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 RenderStatusT = Literal["queued", "running", "done", "failed"]
 ClipStatusT = Literal["to_review", "kept", "rejected", "posted"]
 LayoutT = Literal["auto_crop", "fit_blur", "split"]
+PlatformT = Literal["tiktok", "youtube_shorts", "instagram_reels", "other"]
+OutputStateT = Literal["none", "pending", "copied"]
 
 
 class CaptionOverridesIn(BaseModel):
@@ -74,15 +76,38 @@ class ClipOut(BaseModel):
     status: ClipStatusT
     notes: str | None
     created_at: datetime
-    title: str | None = Field(description="Title of the candidate the clip came from.")
+    origin: Literal["detected", "manual"]
+    title: str | None = Field(description="The owner's title, else the candidate's title.")
     score: float | None
     rank: int | None
+    reject_reason: str | None
+    output_path: str | None = Field(
+        description="Path of the copy in the output folder, relative to it (kept/posted clips)."
+    )
+    output_state: OutputStateT = Field(
+        description="none: not kept. pending: kept, waiting for a finished render. "
+        "copied: the file is in the output folder."
+    )
     version_count: int
     current_version: ClipVersionOut | None
 
 
+class PostLinkOut(BaseModel):
+    id: UUID
+    clip_id: UUID
+    platform: PlatformT
+    url: str
+    posted_at: datetime
+    created_at: datetime
+
+
 class ClipDetail(ClipOut):
     versions: list[ClipVersionOut]
+    post_links: list[PostLinkOut]
+    output_error: str | None = Field(
+        default=None,
+        description="Set on a status change when the copy to the output folder failed.",
+    )
 
 
 class RecutRequest(BaseModel):

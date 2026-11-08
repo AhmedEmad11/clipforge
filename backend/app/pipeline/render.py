@@ -30,6 +30,7 @@ from app.models.source import Source
 from app.models.transcript import TranscriptWord
 from app.pipeline.clips import RENDER_HINT, dispatch, render_job_id
 from app.pipeline.errors import SourceDeletedError, StageError
+from app.pipeline.output import sync_after_render
 from app.pipeline.render_clip import ProgressFn, RenderJob, RenderOutput, render_clip
 
 log = logging.getLogger(__name__)
@@ -208,13 +209,25 @@ def execute_render(version_id: UUID, deps: RenderDeps | None = None) -> dict[str
             version.render_seconds = round(time.monotonic() - t0, 1)
             version.finished_at = utcnow()
             session.commit()
+            clip_id = version.clip_id
         shutil.rmtree(job.workdir, ignore_errors=True)
+        _refresh_output_copy(deps, clip_id)
         seconds = round(time.monotonic() - t0, 1)
         log.info("rendered %s in %.1fs (loudness %s)", version_id, seconds, output.loudness_mode)
         return {"done": str(version_id), "render_seconds": seconds}
     except SourceDeletedError:
         _discard(job)
         return {"skipped": "clip version was deleted"}
+
+
+def _refresh_output_copy(deps: RenderDeps, clip_id: UUID) -> None:
+    """A kept clip's file in the output folder follows its newest render (FR-REV-09). A failure
+    here must not fail the render: the owner can mark the clip as kept again."""
+    try:
+        with deps.session_factory() as session:
+            sync_after_render(session, clip_id, deps.settings, deps.storage)
+    except Exception:  # noqa: BLE001
+        log.exception("could not update the output folder for clip %s", clip_id)
 
 
 def _fail(deps: RenderDeps, version_id: UUID, exc: StageError) -> None:
