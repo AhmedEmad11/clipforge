@@ -195,11 +195,13 @@ class ReviewService:
         if version_id is not None:
             version = next((v for v in clip.versions if v.id == version_id), None)
             if version is None:
-                raise NotFoundError("Clip version not found")
+                raise NotFoundError(
+                    "Clip version not found. It may have been deleted; reload the clip."
+                )
         else:
             version = max(clip.versions, key=lambda v: v.version, default=None)
         if version is None:
-            raise NotFoundError("This clip has no versions")
+            raise NotFoundError("This clip has no versions. Cut it again from the source.")
         source = self.session.get(Source, clip.source_id)
         margin = self.settings.context_margin_s if margin_s is None else margin_s
         rows = self.session.scalars(
@@ -235,7 +237,7 @@ class ReviewService:
     def create_manual(self, source_id: UUID, body: ManualClipRequest) -> ClipDetail:
         source = self.session.get(Source, source_id)
         if source is None:
-            raise NotFoundError("Source not found")
+            raise NotFoundError("Source not found. It may have been deleted; reload the list.")
         if not source.file_path or not source.width:
             raise ConflictError(
                 "The video has not finished processing, so a clip cannot be cut yet. "
@@ -274,7 +276,9 @@ class ReviewService:
         else:
             assert body.start_s is not None and body.end_s is not None  # noqa: S101
             if body.end_s <= body.start_s:
-                raise InvalidRequestError("The end time must be after the start time.")
+                raise InvalidRequestError(
+                    "The end time must be after the start time. Pick a later end time."
+                )
             rows = self.session.execute(
                 select(
                     TranscriptWord.idx,
@@ -299,10 +303,13 @@ class ReviewService:
         start_s, end_s = round_time(snapped.start_s), round_time(snapped.end_s)
         if source.duration_s is not None and end_s > source.duration_s + MEDIA_TOLERANCE_S:
             raise InvalidRequestError(
-                f"The end time is past the end of the video ({source.duration_s:.1f}s)."
+                f"The end time is past the end of the video ({source.duration_s:.1f}s). "
+                "Choose an earlier end."
             )
         if end_s - start_s < MIN_CLIP_S:
-            raise InvalidRequestError(f"A clip must be at least {MIN_CLIP_S:g} second long.")
+            raise InvalidRequestError(
+                f"A clip must be at least {MIN_CLIP_S:g} second long. Make the range longer."
+            )
         style = body.caption_style
         if style is not None and style not in PRESETS:
             raise InvalidRequestError(
@@ -328,7 +335,8 @@ class ReviewService:
             start_s=start_s,
             end_s=end_s,
             layout=body.layout or self.settings.render_default_layout,
-            caption_style=style or rotate_style(str(source_id), existing),
+            caption_style=style
+            or rotate_style(str(source_id), existing, self.settings.caption_styles_enabled),
             hook_text=body.hook_text,
             caption_overrides=None,
             thumbnail_time_s=None,
@@ -353,7 +361,9 @@ class ReviewService:
         if version_id is not None:
             version = next((v for v in clip.versions if v.id == version_id), None)
             if version is None:
-                raise NotFoundError("Clip version not found")
+                raise NotFoundError(
+                    "Clip version not found. It may have been deleted; reload the clip."
+                )
         else:
             version = current_version(clip)
         path = self._file_for(version) if version else None
@@ -401,7 +411,10 @@ class ReviewService:
             stmt.order_by(Source.created_at, Candidate.rank.asc().nulls_last(), Clip.created_at)
         ).all()
         if clip_ids and len(rows) < len(set(clip_ids)):
-            raise NotFoundError("Some of the selected clips do not exist any more.")
+            raise NotFoundError(
+                "Some of the selected clips do not exist any more. "
+                "Reload the list and select again."
+            )
         multi_source = len({r[0].source_id for r in rows}) > 1
         entries: list[tuple[str, Path]] = []
         skipped = 0
@@ -423,7 +436,8 @@ class ReviewService:
             entries.append((name, path))
         if not entries:
             raise ConflictError(
-                "None of these clips has a finished render, so there is nothing to download yet."
+                "None of these clips has a finished render, so there is nothing to download yet. "
+                "Wait for the renders to finish."
             )
         names = unique_names([e[0] for e in entries])
         return [

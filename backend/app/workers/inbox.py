@@ -10,6 +10,7 @@ from app.config import get_settings
 from app.db import get_session_factory
 from app.logging import configure_logging
 from app.pipeline.stages import get_registry
+from app.services.app_settings import effective_settings
 from app.services.inbox import InboxService, InboxTracker, ensure_inbox_layout
 
 log = logging.getLogger("clipforge.inbox")
@@ -34,7 +35,9 @@ def main() -> None:
     while not stop.is_set():
         try:
             with factory() as session:
-                InboxService(session, settings, storage, registry).scan_once(tracker)
+                InboxService(session, effective_settings(session), storage, registry).scan_once(
+                    tracker
+                )
         except Exception:
             log.exception("inbox scan failed; will retry")
         stop.wait(settings.inbox_poll_s)

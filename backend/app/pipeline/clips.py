@@ -131,7 +131,9 @@ def create_missing_clips(
                 start_s=cand.start_s,
                 end_s=cand.end_s,
                 layout=settings.render_default_layout,
-                caption_style=rotate_style(str(source_id), position),
+                caption_style=rotate_style(
+                    str(source_id), position, settings.caption_styles_enabled
+                ),
                 hook_text=cand.hook,
                 caption_overrides=None,
                 thumbnail_time_s=None,

@@ -48,13 +48,15 @@ PLATFORM_LABELS = {
 }
 
 
-def rotate_style(source_key: str, position: int) -> str:
+def rotate_style(source_key: str, position: int, enabled: Sequence[str] | None = None) -> str:
     """Caption preset for the clip at `position` (rank order) of a batch (FR-RND-05, NFR-C4).
 
     Neighbouring clips always differ; the starting preset depends on the source, so two sources
-    do not both begin with the same look. Deterministic: re-running gives the same answer."""
-    offset = zlib.crc32(source_key.encode()) % len(PRESET_ORDER)
-    return PRESET_ORDER[(offset + position) % len(PRESET_ORDER)]
+    do not both begin with the same look. Deterministic: re-running gives the same answer.
+    `enabled` limits the rotation to the presets the owner turned on (FR-SET-01)."""
+    order = [p for p in PRESET_ORDER if enabled is None or p in enabled] or list(PRESET_ORDER)
+    offset = zlib.crc32(source_key.encode()) % len(order)
+    return order[(offset + position) % len(order)]
 
 
 def platform_warnings(duration_s: float, limits: Mapping[str, float]) -> list[dict[str, Any]]:

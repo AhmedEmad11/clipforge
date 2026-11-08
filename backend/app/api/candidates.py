@@ -7,10 +7,10 @@ from fastapi import APIRouter, Depends, Query, Response
 from sqlalchemy.orm import Session
 
 from app.adapters.storage import get_storage
-from app.config import get_settings
 from app.db import get_session
 from app.schemas.highlights import CandidateOut, ImportErrorOut, ImportRequest
 from app.schemas.sources import ErrorDetail
+from app.services.app_settings import effective_settings
 from app.services.candidates import CandidateService
 
 router = APIRouter(prefix="/sources", tags=["candidates"])
@@ -19,7 +19,9 @@ _NOT_FOUND: dict[int | str, dict[str, Any]] = {404: {"model": ErrorDetail}}
 
 
 def get_candidate_service(session: Annotated[Session, Depends(get_session)]) -> CandidateService:
-    return CandidateService(session=session, settings=get_settings(), storage=get_storage())
+    return CandidateService(
+        session=session, settings=effective_settings(session), storage=get_storage()
+    )
 
 
 ServiceDep = Annotated[CandidateService, Depends(get_candidate_service)]

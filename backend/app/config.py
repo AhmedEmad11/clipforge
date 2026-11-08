@@ -80,6 +80,7 @@ class Settings(BaseSettings):
 
     # Rendering (FR-RND-01..11). See ADR 0008.
     auto_render: bool = True  # render every kept candidate when detection finishes (FR-RND-01)
+    caption_styles_enabled: list[str] = ["bold_yellow", "clean_white", "impact_pink"]  # rotation
     render_default_layout: str = "auto_crop"  # auto_crop | fit_blur | split (FR-RND-03)
     render_preset: str = "veryfast"  # libx264 preset: speed vs size (NFR-P2)
     render_crf: int = 21

@@ -8,10 +8,10 @@ from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 
 from app.adapters.storage import get_storage
-from app.config import get_settings
 from app.db import get_session
 from app.schemas.clips import ClipDetail, ClipOut, ClipVersionOut, RecutRequest, RenderOptions
 from app.schemas.sources import ErrorDetail
+from app.services.app_settings import effective_settings
 from app.services.clips import ClipService
 
 router = APIRouter(tags=["clips"])
@@ -20,7 +20,7 @@ _NOT_FOUND: dict[int | str, dict[str, Any]] = {404: {"model": ErrorDetail}}
 
 
 def get_clip_service(session: Annotated[Session, Depends(get_session)]) -> ClipService:
-    return ClipService(session=session, settings=get_settings(), storage=get_storage())
+    return ClipService(session=session, settings=effective_settings(session), storage=get_storage())
 
 
 ServiceDep = Annotated[ClipService, Depends(get_clip_service)]

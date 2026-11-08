@@ -17,7 +17,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy.orm.exc import StaleDataError
 
 from app.adapters.storage import StorageBackend, get_storage
-from app.config import Settings, get_settings
+from app.config import Settings
 from app.core.enums import SourceStatus, StageStatus
 from app.db import get_session_factory
 from app.models.base import utcnow
@@ -28,6 +28,7 @@ from app.pipeline.errors import SourceDeletedError, StageError
 from app.pipeline.registry import StageDef, StageRegistry
 from app.pipeline.stages import get_registry
 from app.queue import discard_rq_job, get_queue
+from app.services.app_settings import effective_settings
 
 log = logging.getLogger(__name__)
 
@@ -39,7 +40,7 @@ GENERIC_HINT = "Check the worker logs, then retry the stage or delete this sourc
 class RunnerDeps:
     session_factory: Callable[[], Session] = field(default_factory=get_session_factory)
     registry: StageRegistry = field(default_factory=get_registry)
-    settings: Settings = field(default_factory=get_settings)
+    settings: Settings = field(default_factory=effective_settings)
     storage: StorageBackend = field(default_factory=get_storage)
 
 

@@ -2,17 +2,17 @@ from fastapi import APIRouter, Request
 
 from app import __version__
 from app.adapters.llm.ollama import OllamaClient
-from app.config import get_settings
 from app.db import get_engine
 from app.queue import get_redis
 from app.services import health as svc
+from app.services.app_settings import effective_settings
 
 router = APIRouter()
 
 
 @router.get("/health", response_model=svc.HealthResponse)
 def health(request: Request) -> svc.HealthResponse:
-    settings = get_settings()
+    settings = effective_settings()
     return svc.build_report(
         __version__,
         {

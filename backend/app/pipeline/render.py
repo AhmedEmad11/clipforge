@@ -20,7 +20,7 @@ from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from app.adapters.storage import StorageBackend, get_storage
-from app.config import Settings, get_settings
+from app.config import Settings
 from app.core.captions import CaptionWord
 from app.core.render_plan import RenderStatus
 from app.db import get_session_factory
@@ -32,6 +32,7 @@ from app.pipeline.clips import RENDER_HINT, dispatch, render_job_id
 from app.pipeline.errors import SourceDeletedError, StageError
 from app.pipeline.output import sync_after_render
 from app.pipeline.render_clip import ProgressFn, RenderJob, RenderOutput, render_clip
+from app.services.app_settings import effective_settings
 
 log = logging.getLogger(__name__)
 
@@ -45,7 +46,7 @@ def _default_renderer(job: RenderJob, settings: Settings, report: ProgressFn) ->
 @dataclass
 class RenderDeps:
     session_factory: Callable[[], Session] = field(default_factory=get_session_factory)
-    settings: Settings = field(default_factory=get_settings)
+    settings: Settings = field(default_factory=effective_settings)
     storage: StorageBackend = field(default_factory=get_storage)
     renderer: Renderer = _default_renderer
 

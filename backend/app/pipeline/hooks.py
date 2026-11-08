@@ -15,7 +15,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.adapters.llm.base import LLMError, StructuredLLMProvider
-from app.config import Settings, get_settings
+from app.config import Settings
 from app.db import get_session_factory
 from app.models.base import utcnow
 from app.models.clip import Clip, ClipVersion
@@ -30,6 +30,7 @@ from app.prompts.loader import (
 )
 from app.queue import QUEUE_GPU, get_queue
 from app.schemas.hooks import HOOK_COUNT, MAX_HOOK_LENGTH, HookOutputError, parse_hooks
+from app.services.app_settings import effective_settings
 
 log = logging.getLogger(__name__)
 
@@ -45,7 +46,7 @@ def create_provider(settings: Settings) -> StructuredLLMProvider:
 @dataclass
 class HookDeps:
     session_factory: Callable[[], Session] = field(default_factory=get_session_factory)
-    settings: Settings = field(default_factory=get_settings)
+    settings: Settings = field(default_factory=effective_settings)
     provider_factory: Callable[[Settings], StructuredLLMProvider] = field(
         # Looked up at call time, so tests can patch `create_provider`.
         default=lambda settings: create_provider(settings)

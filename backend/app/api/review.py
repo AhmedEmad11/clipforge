@@ -24,6 +24,7 @@ from app.schemas.review import (
     PostLinkPatch,
 )
 from app.schemas.sources import ErrorDetail
+from app.services.app_settings import effective_settings
 from app.services.hooks import HookService
 from app.services.links import LinkService
 from app.services.review import ReviewService, SortT
@@ -37,25 +38,39 @@ _CONFLICT: dict[int | str, dict[str, Any]] = {409: {"model": ErrorDetail}}
 
 
 def get_review_service(session: Annotated[Session, Depends(get_session)]) -> ReviewService:
-    return ReviewService(session=session, settings=get_settings(), storage=get_storage())
+    return ReviewService(
+        session=session, settings=effective_settings(session), storage=get_storage()
+    )
 
 
 def get_link_service(session: Annotated[Session, Depends(get_session)]) -> LinkService:
-    return LinkService(session=session, settings=get_settings(), storage=get_storage())
+    return LinkService(session=session, settings=effective_settings(session), storage=get_storage())
 
 
 def get_hook_service(session: Annotated[Session, Depends(get_session)]) -> HookService:
-    return HookService(session=session, settings=get_settings())
+    return HookService(session=session, settings=effective_settings(session))
+
+
+def get_review_reader(session: Annotated[Session, Depends(get_session)]) -> ReviewService:
+    """For read-only lists: they use no overridable setting, so skipping the settings query keeps
+    the queue at two statements (NFR-P3)."""
+    return ReviewService(session=session, settings=get_settings(), storage=get_storage())
+
+
+def get_link_reader(session: Annotated[Session, Depends(get_session)]) -> LinkService:
+    return LinkService(session=session, settings=get_settings(), storage=get_storage())
 
 
 ReviewDep = Annotated[ReviewService, Depends(get_review_service)]
+ReviewReadDep = Annotated[ReviewService, Depends(get_review_reader)]
+LinkReadDep = Annotated[LinkService, Depends(get_link_reader)]
 LinkDep = Annotated[LinkService, Depends(get_link_service)]
 HookDep = Annotated[HookService, Depends(get_hook_service)]
 
 
 @router.get("/clips", operation_id="list_review_queue", response_model=ClipPage)
 def list_review_queue(
-    service: ReviewDep,
+    service: ReviewReadDep,
     source_id: UUID | None = None,
     status: Annotated[
         list[ClipStatusT] | None, Query(description="Repeat to allow several.")
@@ -231,7 +246,7 @@ def delete_post_link(link_id: UUID, service: LinkDep) -> Response:
 
 @router.get("/log", operation_id="get_log", response_model=LogPage)
 def get_log(
-    service: LinkDep,
+    service: LinkReadDep,
     source_id: UUID | None = None,
     status: Annotated[ClipStatusT | None, Query(description="Only clips with this status.")] = None,
     limit: Annotated[int, Query(ge=1, le=500)] = 100,
