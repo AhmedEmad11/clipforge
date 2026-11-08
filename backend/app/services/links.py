@@ -59,7 +59,7 @@ class LinkService:
             select(Clip).where(Clip.id == clip_id).options(selectinload(Clip.versions))
         ).one_or_none()
         if clip is None:
-            raise NotFoundError("Clip not found")
+            raise NotFoundError("Clip not found. It may have been deleted; reload the page.")
         return clip
 
     def list_links(self, clip_id: UUID) -> list[PostLinkOut]:
@@ -93,7 +93,7 @@ class LinkService:
     def _link(self, link_id: UUID) -> PostLink:
         link = self.session.get(PostLink, link_id)
         if link is None:
-            raise NotFoundError("Post link not found")
+            raise NotFoundError("Post link not found. It may have been deleted; reload the Log.")
         return link
 
     def update(self, link_id: UUID, body: PostLinkPatch) -> PostLinkOut:

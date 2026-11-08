@@ -38,7 +38,9 @@ def job_status(job_id: str) -> JobStatus:
     try:
         job = Job.fetch(job_id, connection=get_redis())
     except NoSuchJobError:
-        raise HTTPException(status_code=404, detail="Job not found") from None
+        raise HTTPException(
+            status_code=404, detail="Job not found. It may have expired; reload the page."
+        ) from None
     result = job.result if isinstance(job.result, dict) else None
     error = None
     if job.is_failed:

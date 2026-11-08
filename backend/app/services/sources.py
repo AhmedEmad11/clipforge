@@ -50,7 +50,7 @@ class SourceService:
     def _get(self, source_id: UUID) -> Source:
         source = self.session.get(Source, source_id)
         if source is None:
-            raise NotFoundError("Source not found")
+            raise NotFoundError("Source not found. It may have been deleted; reload the list.")
         return source
 
     def _deps(self) -> RunnerDeps:
@@ -99,7 +99,9 @@ class SourceService:
         try:
             url = validate_public_url(body.url, allow_private=self.settings.allow_private_urls)
         except UrlError as exc:
-            raise InvalidRequestError(f"URL rejected: {exc}") from exc
+            raise InvalidRequestError(
+                f"URL rejected: {exc}. Check the link and try again."
+            ) from exc
         source = Source(
             origin=SourceOrigin.URL,
             url=url,
@@ -117,14 +119,17 @@ class SourceService:
     def get_upload_state(self, source_id: UUID) -> UploadState:
         source = self._get(source_id)
         if source.origin != SourceOrigin.UPLOAD:
-            raise InvalidRequestError("This source was not created by upload")
+            raise InvalidRequestError(
+                "This source was not created by upload. "
+                "Use the source page to retry its stages instead."
+            )
         return self._upload_state(source)
 
     def prepare_chunk(self, source_id: UUID, offset: int) -> tuple[Path, int, int]:
         """Validate the offset. Returns (part_path, received_bytes, max_chunk_length)."""
         source = self._get(source_id)
         if source.origin != SourceOrigin.UPLOAD or source.status != SourceStatus.UPLOADING:
-            raise ConflictError("This source is not accepting upload data")
+            raise ConflictError("This source is not accepting upload data. Start a new upload.")
         total = source.size_bytes or 0
         part = self.storage.part_path(source_id)
         received = part.stat().st_size if part.exists() else 0
@@ -140,9 +145,12 @@ class SourceService:
     def complete_upload(self, source_id: UUID) -> SourceDetail:
         source = self._get(source_id)
         if source.origin != SourceOrigin.UPLOAD:
-            raise InvalidRequestError("This source was not created by upload")
+            raise InvalidRequestError(
+                "This source was not created by upload. "
+                "Use the source page to retry its stages instead."
+            )
         if source.status != SourceStatus.UPLOADING:
-            raise ConflictError("Upload is already complete")
+            raise ConflictError("Upload is already complete. Reload the page to see the source.")
         part = self.storage.part_path(source_id)
         received = part.stat().st_size if part.exists() else 0
         total = source.size_bytes or 0
@@ -224,18 +232,26 @@ class SourceService:
     def retry_stage(self, source_id: UUID, stage: str) -> SourceDetail:
         source = self._get(source_id)
         if stage not in self.registry or stage not in self.registry.stages_for(source.origin):
-            raise InvalidRequestError(f"Stage '{stage}' does not apply to this source")
+            raise InvalidRequestError(
+                f"Stage '{stage}' does not apply to this source. "
+                "Choose a stage listed on the source page."
+            )
         run = self.session.execute(
             select(StageRun).where(StageRun.source_id == source_id, StageRun.stage == stage)
         ).scalar_one_or_none()
         if run is None:
-            raise ConflictError(f"Stage '{stage}' has not started yet, so it cannot be retried")
+            raise ConflictError(
+                f"Stage '{stage}' has not started yet, so it cannot be retried. "
+                "Wait for the earlier stages to finish."
+            )
         if run.status == StageStatus.DONE:
-            raise ConflictError(f"Stage '{stage}' already finished successfully")
+            raise ConflictError(
+                f"Stage '{stage}' already finished successfully. Retry an earlier stage to redo it."
+            )
         if run.status in (StageStatus.QUEUED, StageStatus.RUNNING) and rq_job_is_alive(
             run.rq_job_id
         ):
-            raise ConflictError(f"Stage '{stage}' is still in progress")
+            raise ConflictError(f"Stage '{stage}' is still in progress. Wait for it to finish.")
         # failed, or queued/running with a dead job (worker crashed, Redis flushed): re-run it
         discard_rq_job(run.rq_job_id)
         enqueue_stage(self.session, source_id, stage, deps=self._deps())

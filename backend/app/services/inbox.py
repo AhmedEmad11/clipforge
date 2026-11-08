@@ -163,7 +163,9 @@ class InboxService:
         candidate = os.path.join(real_root, *rel.split("/"))
         # Rejects symlinked files or directories anywhere on the path.
         if os.path.realpath(candidate) != candidate:
-            raise InvalidRequestError("Invalid inbox path")
+            raise InvalidRequestError(
+                "Invalid inbox path. Reload the inbox list and choose the file again."
+            )
         return Path(candidate)
 
     def import_manual(self, body: InboxImport) -> SourceDetail:
@@ -172,12 +174,15 @@ class InboxService:
         try:
             st = src.stat()
         except OSError as exc:
-            raise NotFoundError("That file is no longer in the inbox") from exc
+            raise NotFoundError("That file is no longer in the inbox. Reload the list.") from exc
         if not src.is_file():
-            raise NotFoundError("That file is no longer in the inbox")
+            raise NotFoundError("That file is no longer in the inbox. Reload the list.")
         c = classify(rel)
         if c.kind in (InboxKind.UNSUPPORTED, InboxKind.IGNORED):
-            raise InvalidRequestError(c.reason or "This file cannot be imported")
+            raise InvalidRequestError(
+                c.reason
+                or "This file cannot be imported. Check the file type and size, then try again."
+            )
         if time.time() - st.st_mtime < self.settings.inbox_stable_s:
             raise ConflictError("The file is still being copied. Try again in a few seconds.")
         source = self._import(
@@ -205,7 +210,7 @@ class InboxService:
             self.storage.import_file(src, dest)
         except FileNotFoundError as exc:
             self.storage.delete_source(source_id)
-            raise NotFoundError("That file is no longer in the inbox") from exc
+            raise NotFoundError("That file is no longer in the inbox. Reload the list.") from exc
         try:
             source = Source(
                 id=source_id,

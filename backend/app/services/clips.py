@@ -118,13 +118,15 @@ class ClipService:
             select(Clip).where(Clip.id == clip_id).options(selectinload(Clip.versions))
         ).one_or_none()
         if clip is None:
-            raise NotFoundError("Clip not found")
+            raise NotFoundError("Clip not found. It may have been deleted; reload the page.")
         return clip
 
     def _version(self, version_id: UUID) -> ClipVersion:
         version = self.session.get(ClipVersion, version_id)
         if version is None:
-            raise NotFoundError("Clip version not found")
+            raise NotFoundError(
+                "Clip version not found. It may have been deleted; reload the clip."
+            )
         return version
 
     def _out(self, clip: Clip, cand: Candidate | None) -> dict[str, Any]:
@@ -140,7 +142,7 @@ class ClipService:
 
     def list_clips(self, source_id: UUID) -> list[ClipOut]:
         if self.session.get(Source, source_id) is None:
-            raise NotFoundError("Source not found")
+            raise NotFoundError("Source not found. It may have been deleted; reload the list.")
         clips = list(
             self.session.scalars(
                 select(Clip).where(Clip.source_id == source_id).options(selectinload(Clip.versions))
@@ -179,22 +181,30 @@ class ClipService:
         clip = self._clip(clip_id)
         source = self.session.get(Source, clip.source_id)
         if source is None:
-            raise NotFoundError("Source not found")
+            raise NotFoundError("Source not found. It may have been deleted; reload the list.")
         base = max(clip.versions, key=lambda v: v.version, default=None)
         if base is None:  # cannot happen: a clip is created with version 1
-            raise ConflictError("This clip has no versions to copy settings from")
+            raise ConflictError(
+                "This clip has no versions to copy settings from. "
+                "Add a manual clip from the transcript instead."
+            )
         sent = req.model_fields_set
         # Times are kept to the millisecond. The UI steps by 0.1 s or one word; word edges are
         # not multiples of 0.1 s, so no coarser grid is enforced (ADR 0009).
         start_s = round_time(req.start_s if req.start_s is not None else base.start_s)
         end_s = round_time(req.end_s if req.end_s is not None else base.end_s)
         if end_s <= start_s:
-            raise InvalidRequestError("The end time must be after the start time.")
+            raise InvalidRequestError(
+                "The end time must be after the start time. Pick a later end time."
+            )
         if end_s - start_s < MIN_CLIP_S:
-            raise InvalidRequestError(f"A clip must be at least {MIN_CLIP_S:g} second long.")
+            raise InvalidRequestError(
+                f"A clip must be at least {MIN_CLIP_S:g} second long. Make the range longer."
+            )
         if source.duration_s is not None and end_s > source.duration_s + MEDIA_TOLERANCE_S:
             raise InvalidRequestError(
-                f"The end time is past the end of the video ({source.duration_s:.1f}s)."
+                f"The end time is past the end of the video ({source.duration_s:.1f}s). "
+                "Choose an earlier end."
             )
         layout = req.layout or base.layout
         style = req.caption_style or base.caption_style
@@ -205,7 +215,10 @@ class ClipService:
         duration = end_s - start_s
         thumb = req.thumbnail_time_s if "thumbnail_time_s" in sent else base.thumbnail_time_s
         if thumb is not None and thumb > duration:
-            raise InvalidRequestError("The thumbnail time is outside the clip.")
+            raise InvalidRequestError(
+                "The thumbnail time is outside the clip. "
+                "Choose a time between 0 and the clip length."
+            )
         hook = req.hook_text if req.hook_text is not None else base.hook_text
         overrides: dict[str, Any] | None = base.caption_overrides
         if req.caption_overrides is not None:
@@ -228,7 +241,9 @@ class ClipService:
     def retry(self, version_id: UUID) -> ClipVersionOut:
         version = self._version(version_id)
         if version.render_status != RenderStatus.FAILED:
-            raise ConflictError("Only a failed render can be retried.")
+            raise ConflictError(
+                "Only a failed render can be retried. Use Re-cut to render this clip again."
+            )
         enqueue_render(self.session, version)
         return version_out(version)
 
@@ -236,7 +251,10 @@ class ClipService:
         version = self._version(version_id)
         clip = self._clip(version.clip_id)
         if len(clip.versions) <= 1:
-            raise ConflictError("This is the only version of the clip, so it cannot be deleted.")
+            raise ConflictError(
+                "This is the only version of the clip, so it cannot be deleted. "
+                "Re-cut the clip first, then delete the old version."
+            )
         if version.render_status in (RenderStatus.RUNNING, RenderStatus.QUEUED):
             raise ConflictError("This version is still rendering. Wait for it to finish.")
         paths = [version.output_path, version.thumbnail_path]
@@ -254,13 +272,18 @@ class ClipService:
         version = self._version(version_id)
         rel = version.output_path if kind == "video" else version.thumbnail_path
         if version.render_status != RenderStatus.DONE or not rel:
-            raise NotFoundError("This version has not finished rendering")
+            raise NotFoundError(
+                "This version has not finished rendering. "
+                "Wait for the render, or retry it if it failed."
+            )
         try:
             path = self.storage.resolve(rel)
         except ValueError as exc:
-            raise NotFoundError("The file is missing on disk") from exc
+            raise NotFoundError(
+                "The file is missing on disk. Re-cut the clip to render it again."
+            ) from exc
         if not path.is_file():
-            raise NotFoundError("The file is missing on disk")
+            raise NotFoundError("The file is missing on disk. Re-cut the clip to render it again.")
         return path, "video/mp4" if kind == "video" else "image/jpeg"
 
     def options(self) -> RenderOptions:

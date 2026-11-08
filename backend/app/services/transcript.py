@@ -29,7 +29,7 @@ class TranscriptService:
     def _source(self, source_id: UUID) -> Source:
         source = self.session.get(Source, source_id)
         if source is None:
-            raise NotFoundError("Source not found")
+            raise NotFoundError("Source not found. It may have been deleted; reload the list.")
         return source
 
     def get_transcript(self, source_id: UUID) -> TranscriptOut:
@@ -41,7 +41,10 @@ class TranscriptService:
         ).all()
         # An empty transcript (silent audio) is still a transcript once the model is recorded.
         if not segments and source.transcript_model is None:
-            raise NotFoundError("This source has no transcript yet")
+            raise NotFoundError(
+                "This source has no transcript yet. "
+                "Wait for Transcribe to finish, or retry it from the source page."
+            )
         words_by_segment: dict[UUID, list[TranscriptWordOut]] = {}
         rows = self.session.execute(
             select(
@@ -78,8 +81,12 @@ class TranscriptService:
     def media_file(self, source_id: UUID) -> tuple[Path, str]:
         source = self._source(source_id)
         if not source.file_path:
-            raise NotFoundError("This source has no media file yet")
+            raise NotFoundError(
+                "This source has no media file yet. Wait for the upload or download to finish."
+            )
         path = self.storage.resolve(source.file_path)
         if not path.is_file():
-            raise NotFoundError("The media file is missing on disk")
+            raise NotFoundError(
+                "The media file is missing on disk. Delete this source and add it again."
+            )
         return path, MEDIA_TYPES.get(path.suffix.lower(), "application/octet-stream")

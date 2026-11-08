@@ -39,7 +39,7 @@ class CandidateService:
     def _source(self, source_id: UUID) -> Source:
         source = self.session.get(Source, source_id)
         if source is None:
-            raise NotFoundError("Source not found")
+            raise NotFoundError("Source not found. It may have been deleted; reload the list.")
         return source
 
     def list_candidates(self, source_id: UUID, include_all: bool = False) -> list[Candidate]:

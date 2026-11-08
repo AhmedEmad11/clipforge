@@ -38,7 +38,7 @@ class HookService:
 
     def _latest(self, clip_id: UUID) -> HookAlternativeRun | None:
         if self.session.get(Clip, clip_id) is None:
-            raise NotFoundError("Clip not found")
+            raise NotFoundError("Clip not found. It may have been deleted; reload the page.")
         return self.session.scalars(
             select(HookAlternativeRun)
             .where(HookAlternativeRun.clip_id == clip_id)
