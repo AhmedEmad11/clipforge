@@ -1,6 +1,8 @@
 "use client";
 
+import { CandidateClip } from "@/components/clips/candidate-clip";
 import { Badge } from "@/components/ui/badge";
+import type { ClipOut } from "@/lib/api/clips";
 import { ORIGIN_LABELS, type Candidate } from "@/lib/api/candidates";
 import { formatTimestamp } from "@/lib/transcript";
 import { cn } from "@/lib/utils";
@@ -59,9 +61,21 @@ interface CandidateItemProps {
   playing: boolean;
   canPlay: boolean;
   onPlay: (c: Candidate) => void;
+  /** The rendered clip made from this candidate, when there is one. */
+  clip?: ClipOut;
+  onRetryRender?: (versionId: string) => void;
+  retryingRenderId?: string | null;
 }
 
-export function CandidateItem({ candidate: c, playing, canPlay, onPlay }: CandidateItemProps) {
+export function CandidateItem({
+  candidate: c,
+  playing,
+  canPlay,
+  onPlay,
+  clip,
+  onRetryRender,
+  retryingRenderId = null,
+}: CandidateItemProps) {
   const duration = Math.round(c.end_s - c.start_s);
   const dropped = !c.kept;
   return (
@@ -115,6 +129,11 @@ export function CandidateItem({ candidate: c, playing, canPlay, onPlay }: Candid
           )}
           <Breakdown c={c} />
         </div>
+        {clip && (
+          <div className="shrink-0">
+            <CandidateClip clip={clip} onRetry={(id) => onRetryRender?.(id)} retryingId={retryingRenderId} />
+          </div>
+        )}
       </div>
     </li>
   );

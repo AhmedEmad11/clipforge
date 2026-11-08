@@ -3,6 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 
+import { ManualClipBar } from "@/components/source/manual-clip-bar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { isRtl, LANGUAGE_LABELS, type SourceLanguage } from "@/lib/language";
@@ -23,7 +24,7 @@ const WORD_CLASS =
   "cursor-pointer rounded-sm px-px hover:bg-accent focus-visible:ring-ring focus-visible:ring-2 focus-visible:outline-none " +
   "data-[low=true]:underline data-[low=true]:decoration-dotted data-[low=true]:decoration-muted-foreground " +
   "data-[match=true]:bg-yellow-200 data-[match=true]:text-black data-[current=true]:ring-2 data-[current=true]:ring-yellow-600 " +
-  "data-[candidate=true]:bg-sky-200 data-[candidate=true]:text-black data-[active=true]:bg-primary data-[active=true]:text-primary-foreground";
+  "data-[candidate=true]:bg-sky-200 data-[candidate=true]:text-black data-[sel=true]:bg-emerald-300 data-[sel=true]:text-black data-[active=true]:bg-primary data-[active=true]:text-primary-foreground";
 
 /**
  * Words are plain buttons with no per-word handlers or hooks. Clicks are handled by one
@@ -88,14 +89,25 @@ export interface HighlightRange {
   end: number;
 }
 
+interface Selection {
+  anchor: number;
+  start: number;
+  end: number;
+  /** The first word is chosen; the last one is still to be picked. */
+  pending: boolean;
+}
+
 export function TranscriptView({
   transcript,
   videoRef,
   highlight = null,
+  sourceId,
 }: {
   transcript: Transcript;
   videoRef: VideoRef;
   highlight?: HighlightRange | null;
+  /** Enables "Create clip from selection" (FR-REV-07). */
+  sourceId?: string;
 }) {
   const prepared = useMemo(() => prepareTranscript(transcript), [transcript]);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -109,6 +121,9 @@ export function TranscriptView({
   useEffect(() => {
     followRef.current = follow && !paused;
   }, [follow, paused]);
+
+  const [selectMode, setSelectMode] = useState(false);
+  const [selection, setSelection] = useState<Selection | null>(null);
 
   const [query, setQuery] = useState("");
   const [current, setCurrent] = useState(0);
@@ -224,6 +239,34 @@ export function TranscriptView({
     return () => marked.forEach((el) => el.removeAttribute("data-candidate"));
   }, [highlight, prepared]);
 
+  // The selected word range for a manual clip is marked like the other highlights.
+  useEffect(() => {
+    if (!selection) return;
+    const marked: HTMLElement[] = [];
+    for (let i = selection.start; i <= selection.end; i++) {
+      const el = wordEls.current[i];
+      if (el) {
+        el.setAttribute("data-sel", "true");
+        marked.push(el);
+      }
+    }
+    return () => marked.forEach((el) => el.removeAttribute("data-sel"));
+  }, [selection, prepared]);
+
+  const pickWord = (index: number, extend: boolean) => {
+    setSelection((cur) => {
+      if (cur && (cur.pending || extend)) {
+        return {
+          anchor: cur.anchor,
+          start: Math.min(cur.anchor, index),
+          end: Math.max(cur.anchor, index),
+          pending: false,
+        };
+      }
+      return { anchor: index, start: index, end: index, pending: true };
+    });
+  };
+
   const seek = useCallback(
     (time: number, play: boolean) => {
       const video = videoRef.current;
@@ -244,6 +287,11 @@ export function TranscriptView({
     const index = Number(target.dataset.w ?? target.dataset.ts);
     const word = prepared.words[index];
     if (!word) return;
+    const isWord = target.dataset.w != null;
+    if (sourceId && isWord && (selectMode || e.shiftKey)) {
+      pickWord(index, e.shiftKey);
+      return;
+    }
     setPaused(false);
     seek(word.start, true);
   };
@@ -334,12 +382,44 @@ export function TranscriptView({
           />
           Follow along
         </label>
+        {sourceId && (
+          <Button
+            size="sm"
+            variant={selectMode ? "default" : "outline"}
+            aria-pressed={selectMode}
+            onClick={() => {
+              setSelectMode((m) => !m);
+              if (selectMode) setSelection(null);
+            }}
+          >
+            Select range for a clip
+          </Button>
+        )}
         {follow && paused && (
           <Button size="sm" variant="ghost" onClick={() => setPaused(false)}>
             Resume following
           </Button>
         )}
       </div>
+      {sourceId && selectMode && !selection && (
+        <p className="text-muted-foreground text-xs">
+          Click the first word, then the last word of the moment. Shift+click extends a selection.
+        </p>
+      )}
+      {sourceId && selection && (
+        <ManualClipBar
+          sourceId={sourceId}
+          startS={prepared.words[selection.start].start}
+          endS={prepared.words[selection.end].end}
+          pending={selection.pending}
+          onPreview={() => seek(prepared.words[selection.start].start, true)}
+          onClear={() => setSelection(null)}
+          onCreated={() => {
+            setSelection(null);
+            setSelectMode(false);
+          }}
+        />
+      )}
       <div
         ref={containerRef}
         role="region"
@@ -406,7 +486,9 @@ export function TranscriptPanel({
       </div>
     );
   } else {
-    body = <TranscriptView transcript={query.data} videoRef={videoRef} highlight={highlight} />;
+    body = (
+      <TranscriptView transcript={query.data} videoRef={videoRef} highlight={highlight} sourceId={sourceId} />
+    );
   }
 
   return (

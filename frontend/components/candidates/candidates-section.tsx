@@ -1,14 +1,17 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
+import { toast } from "sonner";
 
 import { AskClaudePanel } from "@/components/candidates/ask-claude-panel";
 import { CandidateItem } from "@/components/candidates/candidate-item";
 import { usePlayRange, type PlayRange } from "@/components/candidates/use-play-range";
+import { CandidateClip } from "@/components/clips/candidate-clip";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { candidateKeys, fetchCandidates, splitCandidates, type Candidate } from "@/lib/api/candidates";
+import { clipKeys, fetchSourceClips, isRenderActive, retryVersion, type ClipOut } from "@/lib/api/clips";
 import { describeApiError } from "@/lib/api/errors";
 import type { StageRun } from "@/lib/api/sources";
 import { formatPercent } from "@/lib/format";
@@ -46,6 +49,36 @@ export function CandidatesSection({
     queryFn: () => fetchCandidates(sourceId),
     // Candidates appear while detection runs only after it finishes; keep checking until then.
     refetchInterval: (q) => (q.state.error || detectDone || detectFailed ? false : 3000),
+  });
+
+  const queryClient = useQueryClient();
+  const clipsQuery = useQuery({
+    queryKey: clipKeys.bySource(sourceId),
+    queryFn: () => fetchSourceClips(sourceId),
+    // Renders run in the background: poll while any clip is still being made.
+    refetchInterval: (q) => (q.state.data?.some((c) => isRenderActive(c.current_version)) ? 2500 : false),
+  });
+  const clipByCandidate = useMemo(() => {
+    const m = new Map<string, ClipOut>();
+    for (const c of clipsQuery.data ?? []) if (c.candidate_id) m.set(c.candidate_id, c);
+    return m;
+  }, [clipsQuery.data]);
+  const manualClips = useMemo(
+    () => (clipsQuery.data ?? []).filter((c) => !c.candidate_id),
+    [clipsQuery.data],
+  );
+  const [retryingRender, setRetryingRender] = useState<string | null>(null);
+  const retryRender = useMutation({
+    mutationFn: (versionId: string) => {
+      setRetryingRender(versionId);
+      return retryVersion(versionId);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: clipKeys.bySource(sourceId) });
+      toast.success("Render queued again.");
+    },
+    onError: (err) => toast.error(describeApiError("Retrying the render", err)),
+    onSettled: () => setRetryingRender(null),
   });
 
   const { kept, dropped } = useMemo(() => splitCandidates(query.data ?? []), [query.data]);
@@ -112,6 +145,9 @@ export function CandidatesSection({
             playing={playing?.id === c.id}
             canPlay={hasVideo}
             onPlay={onPlay}
+            clip={clipByCandidate.get(c.id)}
+            onRetryRender={(id) => retryRender.mutate(id)}
+            retryingRenderId={retryingRender}
           />
         ))}
       </ol>
@@ -136,6 +172,23 @@ export function CandidatesSection({
         </p>
       )}
       {body}
+      {manualClips.length > 0 && (
+        <div className="space-y-2">
+          <h3 className="font-medium">Manual clips</h3>
+          <ul className="flex flex-wrap gap-4" aria-label="Manual clips">
+            {manualClips.map((c) => (
+              <li key={c.id} className="space-y-1">
+                <p className="max-w-32 truncate text-sm font-medium">{c.title ?? "Untitled clip"}</p>
+                <CandidateClip
+                  clip={c}
+                  onRetry={(id) => retryRender.mutate(id)}
+                  retryingId={retryingRender}
+                />
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       <AskClaudePanel sourceId={sourceId} hasTranscript={hasTranscript} />
     </section>
   );

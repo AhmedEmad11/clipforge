@@ -177,3 +177,36 @@ describe("stageLabel", () => {
     expect(stageLabel("transcribe")).toBe("Transcribe");
   });
 });
+
+describe("Create clip from selection (FR-REV-07)", () => {
+  it("selects a word range and creates a manual clip by time", async () => {
+    const createManualClip = vi.fn().mockResolvedValue({});
+    vi.resetModules();
+    vi.doMock("@/lib/api/clips", async (orig) => ({
+      ...(await orig<typeof import("@/lib/api/clips")>()),
+      createManualClip: (...a: unknown[]) => createManualClip(...a),
+    }));
+    vi.doMock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+    const { TranscriptView: TV } = await import("@/components/source/transcript-viewer");
+    const video = document.createElement("video");
+    const ref = createRef<HTMLVideoElement>();
+    (ref as { current: HTMLVideoElement | null }).current = video;
+    const play = vi.spyOn(video, "play").mockResolvedValue(undefined);
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <TV transcript={transcript} videoRef={ref} sourceId="s1" />
+      </QueryClientProvider>,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Select range for a clip" }));
+    await userEvent.click(screen.getByRole("button", { name: "brave" }));
+    expect(play).not.toHaveBeenCalled(); // selecting does not seek
+    expect(screen.getByTestId("selection-summary")).toHaveTextContent("last word");
+    await userEvent.click(screen.getAllByRole("button", { name: "Hello" })[1]);
+    expect(screen.getByTestId("selection-summary")).toHaveTextContent("Selected 0:00–1:06");
+    await userEvent.type(screen.getByLabelText("Clip title (optional)"), "My clip");
+    await userEvent.click(screen.getByRole("button", { name: "Create clip from selection" }));
+    await vi.waitFor(() =>
+      expect(createManualClip).toHaveBeenCalledWith("s1", { start_s: 0.6, end_s: 66, title: "My clip" }),
+    );
+  });
+});

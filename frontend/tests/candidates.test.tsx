@@ -5,6 +5,15 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const fetchCandidates = vi.fn();
 const importCandidates = vi.fn();
+const fetchSourceClips = vi.fn();
+const retryVersion = vi.fn();
+vi.mock("@/lib/api/clips", async (orig) => ({
+  ...(await orig<typeof import("@/lib/api/clips")>()),
+  fetchSourceClips: (...a: unknown[]) => fetchSourceClips(...a),
+  retryVersion: (...a: unknown[]) => retryVersion(...a),
+}));
+vi.mock("next/link", () => ({ default: ({ children }: { children: React.ReactNode }) => <a>{children}</a> }));
+vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("@/lib/api/candidates", async (orig) => ({
   ...(await orig<typeof import("@/lib/api/candidates")>()),
   fetchCandidates: (...a: unknown[]) => fetchCandidates(...a),
@@ -14,6 +23,7 @@ vi.mock("@/lib/api/candidates", async (orig) => ({
 import { CandidatesSection } from "@/components/candidates/candidates-section";
 import { ImportError, type Candidate } from "@/lib/api/candidates";
 import type { StageRun } from "@/lib/api/sources";
+import { detail, version } from "./fixtures-clips";
 
 function stage(name: string, status: StageRun["status"], over: Partial<StageRun> = {}): StageRun {
   return {
@@ -112,6 +122,8 @@ function setup(stages: StageRun[] = DONE, video = makeVideo()) {
 beforeEach(() => {
   fetchCandidates.mockReset();
   importCandidates.mockReset();
+  fetchSourceClips.mockReset().mockResolvedValue([]);
+  retryVersion.mockReset();
 });
 
 describe("CandidatesSection list (FR-HLT-04, FR-HLT-05)", () => {
@@ -298,5 +310,31 @@ describe("Ask Claude (FR-HLT-10, FR-HLT-11)", () => {
     await screen.findByText("First");
     await user.upload(screen.getByLabelText("Import Claude's answer"), file("{}"));
     expect(await screen.findByText(/transcript is not ready yet/)).toBeInTheDocument();
+  });
+});
+
+describe("Rendered clips on candidates (FR-RND-08, NFR-U2)", () => {
+  it("shows a lazy player for a rendered clip and a retry for a failed one", async () => {
+    fetchCandidates.mockResolvedValue([
+      cand({ id: "c1", title: "First" }),
+      cand({ id: "c2", title: "Second", rank: 2 }),
+    ]);
+    const mk = (id: string, cand_id: string, over: object) => ({
+      ...detail(id, { candidate_id: cand_id }),
+      current_version: version({ id: `${id}-v`, clip_id: id, ...over }),
+    });
+    fetchSourceClips.mockResolvedValue([
+      mk("k1", "c1", {}),
+      mk("k2", "c2", { render_status: "failed", error: "ffmpeg exited 1", video_url: null }),
+    ]);
+    retryVersion.mockResolvedValue({});
+    setup();
+    const play = await screen.findByRole("button", { name: /Play Clip preview/ });
+    expect(document.querySelectorAll("video")).toHaveLength(0); // not loaded until clicked
+    await userEvent.click(play);
+    expect(document.querySelectorAll("video")).toHaveLength(1);
+    expect(await screen.findByRole("alert")).toHaveTextContent("Render failed: ffmpeg exited 1");
+    await userEvent.click(screen.getByRole("button", { name: "Retry render" }));
+    expect(retryVersion).toHaveBeenCalledWith("k2-v");
   });
 });
