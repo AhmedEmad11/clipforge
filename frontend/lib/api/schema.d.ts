@@ -623,6 +623,110 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Settings View
+         * @description Effective values, env defaults and which ones the owner overrode (FR-SET-01).
+         */
+        get: operations["get_settings_view_api_settings_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Patch Settings
+         * @description Change one or more settings. All-or-nothing: any invalid value saves nothing (422).
+         */
+        patch: operations["patch_settings_api_settings_patch"];
+        trace?: never;
+    };
+    "/api/settings/reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reset Settings
+         * @description Drop the override of one key, or of all keys, going back to the environment default.
+         */
+        post: operations["reset_settings_api_settings_reset_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/system/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * System Status
+         * @description Health checks plus queue depths, worker presence, free disk and Ollama state.
+         */
+        get: operations["system_status_api_system_status_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/system/disk": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * System Disk
+         * @description Bytes per source by kind (original, audio, signals, renders, other) plus free space.
+         */
+        get: operations["system_disk_api_system_disk_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sources/{source_id}/cleanup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cleanup Source
+         * @description Delete regenerable intermediates. Never the original, current renders or output files.
+         */
+        post: operations["cleanup_source_api_sources__source_id__cleanup_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -740,6 +844,30 @@ export interface components {
             ok: boolean;
             /** Detail */
             detail?: string | null;
+        };
+        /** CleanupRequest */
+        CleanupRequest: {
+            /**
+             * Include Old Versions
+             * @default false
+             */
+            include_old_versions: boolean;
+        };
+        /** CleanupResult */
+        CleanupResult: {
+            /**
+             * Source Id
+             * Format: uuid
+             */
+            source_id: string;
+            /** Freed Bytes */
+            freed_bytes: number;
+            /** Removed Audio */
+            removed_audio: boolean;
+            /** Removed Versions */
+            removed_versions: number;
+            /** Notes */
+            notes: string[];
         };
         /**
          * ClipContext
@@ -1001,6 +1129,57 @@ export interface components {
             /** In Clip */
             in_clip: boolean;
         };
+        /** DiskBreakdown */
+        DiskBreakdown: {
+            /**
+             * Original Bytes
+             * @default 0
+             */
+            original_bytes: number;
+            /**
+             * Audio Bytes
+             * @default 0
+             */
+            audio_bytes: number;
+            /**
+             * Signals Bytes
+             * @default 0
+             */
+            signals_bytes: number;
+            /**
+             * Renders Bytes
+             * @default 0
+             */
+            renders_bytes: number;
+            /**
+             * Other Bytes
+             * @default 0
+             */
+            other_bytes: number;
+            /**
+             * Total Bytes
+             * @default 0
+             */
+            total_bytes: number;
+        };
+        /** DiskFree */
+        DiskFree: {
+            /** Path */
+            path: string;
+            /** Total Bytes */
+            total_bytes: number;
+            /** Free Bytes */
+            free_bytes: number;
+        };
+        /** DiskReport */
+        DiskReport: {
+            volume: components["schemas"]["VolumeInfo"];
+            totals: components["schemas"]["DiskBreakdown"];
+            /** Output Bytes */
+            output_bytes: number;
+            /** Sources */
+            sources: components["schemas"]["SourceDisk"][];
+        };
         /** ErrorDetail */
         ErrorDetail: {
             /** Detail */
@@ -1237,12 +1416,32 @@ export interface components {
             /** Hook Text */
             hook_text?: string | null;
         };
+        /** ModelsCached */
+        ModelsCached: {
+            /** Whisper Dir */
+            whisper_dir: string;
+            /** Whisper */
+            whisper: string[];
+        };
         /** OffsetConflict */
         OffsetConflict: {
             /** Detail */
             detail: string;
             /** Received Bytes */
             received_bytes: number;
+        };
+        /** OllamaInfo */
+        OllamaInfo: {
+            /** Reachable */
+            reachable: boolean;
+            /** Url */
+            url: string;
+            /** Model */
+            model: string;
+            /** Model Present */
+            model_present: boolean;
+            /** Detail */
+            detail?: string | null;
         };
         /**
          * PermissionType
@@ -1421,6 +1620,17 @@ export interface components {
             /** Post Link Count */
             post_link_count: number;
         };
+        /** QueueInfo */
+        QueueInfo: {
+            /** Name */
+            name: string;
+            /** Queued */
+            queued: number;
+            /** Running */
+            running: number;
+            /** Workers */
+            workers: number;
+        };
         /**
          * RecutRequest
          * @description Every field is optional; what is left out is copied from the clip's latest version.
@@ -1473,6 +1683,53 @@ export interface components {
             platform?: string | null;
             /** Limit S */
             limit_s?: number | null;
+        };
+        /** SettingItem */
+        SettingItem: {
+            /** Key */
+            key: string;
+            /** Group */
+            group: string;
+            /** Label */
+            label: string;
+            /** Help */
+            help: string;
+            /** Kind */
+            kind: string;
+            /** Choices */
+            choices: string[];
+            /** Minimum */
+            minimum: number | null;
+            /** Maximum */
+            maximum: number | null;
+            /** Note */
+            note: string | null;
+            /** Value */
+            value: unknown;
+            /** Default */
+            default: unknown;
+            /** Overridden */
+            overridden: boolean;
+        };
+        /** SettingsPatch */
+        SettingsPatch: {
+            /** Values */
+            values: {
+                [key: string]: unknown;
+            };
+        };
+        /** SettingsReset */
+        SettingsReset: {
+            /** Key */
+            key?: string | null;
+        };
+        /** SettingsView */
+        SettingsView: {
+            /** Settings */
+            settings: components["schemas"]["SettingItem"][];
+            models_cached: components["schemas"]["ModelsCached"];
+            /** Warnings */
+            warnings: string[];
         };
         /** SourceDetail */
         SourceDetail: {
@@ -1531,6 +1788,50 @@ export interface components {
             updated_at: string;
             /** Stages */
             stages: components["schemas"]["StageRunOut"][];
+        };
+        /** SourceDisk */
+        SourceDisk: {
+            /**
+             * Original Bytes
+             * @default 0
+             */
+            original_bytes: number;
+            /**
+             * Audio Bytes
+             * @default 0
+             */
+            audio_bytes: number;
+            /**
+             * Signals Bytes
+             * @default 0
+             */
+            signals_bytes: number;
+            /**
+             * Renders Bytes
+             * @default 0
+             */
+            renders_bytes: number;
+            /**
+             * Other Bytes
+             * @default 0
+             */
+            other_bytes: number;
+            /**
+             * Total Bytes
+             * @default 0
+             */
+            total_bytes: number;
+            /**
+             * Source Id
+             * Format: uuid
+             */
+            source_id: string;
+            /** Name */
+            name: string;
+            /** Old Versions Bytes */
+            old_versions_bytes: number;
+            /** Reclaimable Bytes */
+            reclaimable_bytes: number;
         };
         /**
          * SourceLanguage
@@ -1621,6 +1922,23 @@ export interface components {
          * @enum {string}
          */
         StageStatus: "queued" | "running" | "done" | "failed";
+        /** SystemStatus */
+        SystemStatus: {
+            /** Status */
+            status: string;
+            /** Version */
+            version: string;
+            /** Checks */
+            checks: {
+                [key: string]: components["schemas"]["CheckResult"];
+            };
+            /** Queues */
+            queues: components["schemas"]["QueueInfo"][];
+            disk: components["schemas"]["DiskFree"];
+            ollama: components["schemas"]["OllamaInfo"];
+            /** Warnings */
+            warnings: string[];
+        };
         /** TranscriptOut */
         TranscriptOut: {
             /** Language */
@@ -1713,6 +2031,17 @@ export interface components {
             input?: unknown;
             /** Context */
             ctx?: Record<string, never>;
+        };
+        /** VolumeInfo */
+        VolumeInfo: {
+            /** Path */
+            path: string;
+            /** Total Bytes */
+            total_bytes: number;
+            /** Used Bytes */
+            used_bytes: number;
+            /** Free Bytes */
+            free_bytes: number;
         };
     };
     responses: never;
@@ -3414,6 +3743,185 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorDetail"];
+                };
+            };
+        };
+    };
+    get_settings_view_api_settings_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettingsView"];
+                };
+            };
+        };
+    };
+    patch_settings_api_settings_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SettingsPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettingsView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reset_settings_api_settings_reset_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["SettingsReset"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettingsView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    system_status_api_system_status_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SystemStatus"];
+                };
+            };
+        };
+    };
+    system_disk_api_system_disk_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiskReport"];
+                };
+            };
+        };
+    };
+    cleanup_source_api_sources__source_id__cleanup_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                source_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["CleanupRequest"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CleanupResult"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDetail"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

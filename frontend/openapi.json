@@ -2468,6 +2468,242 @@
           }
         }
       }
+    },
+    "/api/settings": {
+      "get": {
+        "tags": [
+          "settings"
+        ],
+        "summary": "Get Settings View",
+        "description": "Effective values, env defaults and which ones the owner overrode (FR-SET-01).",
+        "operationId": "get_settings_view_api_settings_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SettingsView"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "settings"
+        ],
+        "summary": "Patch Settings",
+        "description": "Change one or more settings. All-or-nothing: any invalid value saves nothing (422).",
+        "operationId": "patch_settings_api_settings_patch",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SettingsPatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SettingsView"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/settings/reset": {
+      "post": {
+        "tags": [
+          "settings"
+        ],
+        "summary": "Reset Settings",
+        "description": "Drop the override of one key, or of all keys, going back to the environment default.",
+        "operationId": "reset_settings_api_settings_reset_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/SettingsReset"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SettingsView"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/system/status": {
+      "get": {
+        "tags": [
+          "system"
+        ],
+        "summary": "System Status",
+        "description": "Health checks plus queue depths, worker presence, free disk and Ollama state.",
+        "operationId": "system_status_api_system_status_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SystemStatus"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/system/disk": {
+      "get": {
+        "tags": [
+          "system"
+        ],
+        "summary": "System Disk",
+        "description": "Bytes per source by kind (original, audio, signals, renders, other) plus free space.",
+        "operationId": "system_disk_api_system_disk_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DiskReport"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sources/{source_id}/cleanup": {
+      "post": {
+        "tags": [
+          "system"
+        ],
+        "summary": "Cleanup Source",
+        "description": "Delete regenerable intermediates. Never the original, current renders or output files.",
+        "operationId": "cleanup_source_api_sources__source_id__cleanup_post",
+        "parameters": [
+          {
+            "name": "source_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Source Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/CleanupRequest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CleanupResult"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -2727,6 +2963,54 @@
           "ok"
         ],
         "title": "CheckResult"
+      },
+      "CleanupRequest": {
+        "properties": {
+          "include_old_versions": {
+            "type": "boolean",
+            "title": "Include Old Versions",
+            "default": false
+          }
+        },
+        "type": "object",
+        "title": "CleanupRequest"
+      },
+      "CleanupResult": {
+        "properties": {
+          "source_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Source Id"
+          },
+          "freed_bytes": {
+            "type": "integer",
+            "title": "Freed Bytes"
+          },
+          "removed_audio": {
+            "type": "boolean",
+            "title": "Removed Audio"
+          },
+          "removed_versions": {
+            "type": "integer",
+            "title": "Removed Versions"
+          },
+          "notes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Notes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "source_id",
+          "freed_bytes",
+          "removed_audio",
+          "removed_versions",
+          "notes"
+        ],
+        "title": "CleanupResult"
       },
       "ClipContext": {
         "properties": {
@@ -3492,6 +3776,94 @@
         ],
         "title": "ContextWord"
       },
+      "DiskBreakdown": {
+        "properties": {
+          "original_bytes": {
+            "type": "integer",
+            "title": "Original Bytes",
+            "default": 0
+          },
+          "audio_bytes": {
+            "type": "integer",
+            "title": "Audio Bytes",
+            "default": 0
+          },
+          "signals_bytes": {
+            "type": "integer",
+            "title": "Signals Bytes",
+            "default": 0
+          },
+          "renders_bytes": {
+            "type": "integer",
+            "title": "Renders Bytes",
+            "default": 0
+          },
+          "other_bytes": {
+            "type": "integer",
+            "title": "Other Bytes",
+            "default": 0
+          },
+          "total_bytes": {
+            "type": "integer",
+            "title": "Total Bytes",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "title": "DiskBreakdown"
+      },
+      "DiskFree": {
+        "properties": {
+          "path": {
+            "type": "string",
+            "title": "Path"
+          },
+          "total_bytes": {
+            "type": "integer",
+            "title": "Total Bytes"
+          },
+          "free_bytes": {
+            "type": "integer",
+            "title": "Free Bytes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "path",
+          "total_bytes",
+          "free_bytes"
+        ],
+        "title": "DiskFree"
+      },
+      "DiskReport": {
+        "properties": {
+          "volume": {
+            "$ref": "#/components/schemas/VolumeInfo"
+          },
+          "totals": {
+            "$ref": "#/components/schemas/DiskBreakdown"
+          },
+          "output_bytes": {
+            "type": "integer",
+            "title": "Output Bytes"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/SourceDisk"
+            },
+            "type": "array",
+            "title": "Sources"
+          }
+        },
+        "type": "object",
+        "required": [
+          "volume",
+          "totals",
+          "output_bytes",
+          "sources"
+        ],
+        "title": "DiskReport"
+      },
       "ErrorDetail": {
         "properties": {
           "detail": {
@@ -4233,6 +4605,27 @@
         "title": "ManualClipRequest",
         "description": "Give either a word range or a time range (FR-REV-07). Times snap to word boundaries."
       },
+      "ModelsCached": {
+        "properties": {
+          "whisper_dir": {
+            "type": "string",
+            "title": "Whisper Dir"
+          },
+          "whisper": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Whisper"
+          }
+        },
+        "type": "object",
+        "required": [
+          "whisper_dir",
+          "whisper"
+        ],
+        "title": "ModelsCached"
+      },
       "OffsetConflict": {
         "properties": {
           "detail": {
@@ -4250,6 +4643,45 @@
           "received_bytes"
         ],
         "title": "OffsetConflict"
+      },
+      "OllamaInfo": {
+        "properties": {
+          "reachable": {
+            "type": "boolean",
+            "title": "Reachable"
+          },
+          "url": {
+            "type": "string",
+            "title": "Url"
+          },
+          "model": {
+            "type": "string",
+            "title": "Model"
+          },
+          "model_present": {
+            "type": "boolean",
+            "title": "Model Present"
+          },
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "required": [
+          "reachable",
+          "url",
+          "model",
+          "model_present"
+        ],
+        "title": "OllamaInfo"
       },
       "PermissionType": {
         "type": "string",
@@ -4669,6 +5101,34 @@
         "title": "QueueClip",
         "description": "One row of the review queue: everything the queue shows, in one call (NFR-P3)."
       },
+      "QueueInfo": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "queued": {
+            "type": "integer",
+            "title": "Queued"
+          },
+          "running": {
+            "type": "integer",
+            "title": "Running"
+          },
+          "workers": {
+            "type": "integer",
+            "title": "Workers"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "queued",
+          "running",
+          "workers"
+        ],
+        "title": "QueueInfo"
+      },
       "RecutRequest": {
         "properties": {
           "start_s": {
@@ -4858,6 +5318,155 @@
           "message"
         ],
         "title": "RenderWarning"
+      },
+      "SettingItem": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "group": {
+            "type": "string",
+            "title": "Group"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "help": {
+            "type": "string",
+            "title": "Help"
+          },
+          "kind": {
+            "type": "string",
+            "title": "Kind"
+          },
+          "choices": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Choices"
+          },
+          "minimum": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Minimum"
+          },
+          "maximum": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Maximum"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "value": {
+            "title": "Value"
+          },
+          "default": {
+            "title": "Default"
+          },
+          "overridden": {
+            "type": "boolean",
+            "title": "Overridden"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "group",
+          "label",
+          "help",
+          "kind",
+          "choices",
+          "minimum",
+          "maximum",
+          "note",
+          "value",
+          "default",
+          "overridden"
+        ],
+        "title": "SettingItem"
+      },
+      "SettingsPatch": {
+        "properties": {
+          "values": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Values"
+          }
+        },
+        "type": "object",
+        "required": [
+          "values"
+        ],
+        "title": "SettingsPatch"
+      },
+      "SettingsReset": {
+        "properties": {
+          "key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Key"
+          }
+        },
+        "type": "object",
+        "title": "SettingsReset"
+      },
+      "SettingsView": {
+        "properties": {
+          "settings": {
+            "items": {
+              "$ref": "#/components/schemas/SettingItem"
+            },
+            "type": "array",
+            "title": "Settings"
+          },
+          "models_cached": {
+            "$ref": "#/components/schemas/ModelsCached"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Warnings"
+          }
+        },
+        "type": "object",
+        "required": [
+          "settings",
+          "models_cached",
+          "warnings"
+        ],
+        "title": "SettingsView"
       },
       "SourceDetail": {
         "properties": {
@@ -5086,6 +5695,65 @@
           "stages"
         ],
         "title": "SourceDetail"
+      },
+      "SourceDisk": {
+        "properties": {
+          "original_bytes": {
+            "type": "integer",
+            "title": "Original Bytes",
+            "default": 0
+          },
+          "audio_bytes": {
+            "type": "integer",
+            "title": "Audio Bytes",
+            "default": 0
+          },
+          "signals_bytes": {
+            "type": "integer",
+            "title": "Signals Bytes",
+            "default": 0
+          },
+          "renders_bytes": {
+            "type": "integer",
+            "title": "Renders Bytes",
+            "default": 0
+          },
+          "other_bytes": {
+            "type": "integer",
+            "title": "Other Bytes",
+            "default": 0
+          },
+          "total_bytes": {
+            "type": "integer",
+            "title": "Total Bytes",
+            "default": 0
+          },
+          "source_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Source Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "old_versions_bytes": {
+            "type": "integer",
+            "title": "Old Versions Bytes"
+          },
+          "reclaimable_bytes": {
+            "type": "integer",
+            "title": "Reclaimable Bytes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "source_id",
+          "name",
+          "old_versions_bytes",
+          "reclaimable_bytes"
+        ],
+        "title": "SourceDisk"
       },
       "SourceLanguage": {
         "type": "string",
@@ -5393,6 +6061,56 @@
         ],
         "title": "StageStatus"
       },
+      "SystemStatus": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "version": {
+            "type": "string",
+            "title": "Version"
+          },
+          "checks": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/CheckResult"
+            },
+            "type": "object",
+            "title": "Checks"
+          },
+          "queues": {
+            "items": {
+              "$ref": "#/components/schemas/QueueInfo"
+            },
+            "type": "array",
+            "title": "Queues"
+          },
+          "disk": {
+            "$ref": "#/components/schemas/DiskFree"
+          },
+          "ollama": {
+            "$ref": "#/components/schemas/OllamaInfo"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Warnings"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "version",
+          "checks",
+          "queues",
+          "disk",
+          "ollama",
+          "warnings"
+        ],
+        "title": "SystemStatus"
+      },
       "TranscriptOut": {
         "properties": {
           "language": {
@@ -5668,6 +6386,34 @@
           "type"
         ],
         "title": "ValidationError"
+      },
+      "VolumeInfo": {
+        "properties": {
+          "path": {
+            "type": "string",
+            "title": "Path"
+          },
+          "total_bytes": {
+            "type": "integer",
+            "title": "Total Bytes"
+          },
+          "used_bytes": {
+            "type": "integer",
+            "title": "Used Bytes"
+          },
+          "free_bytes": {
+            "type": "integer",
+            "title": "Free Bytes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "path",
+          "total_bytes",
+          "used_bytes",
+          "free_bytes"
+        ],
+        "title": "VolumeInfo"
       }
     }
   }
