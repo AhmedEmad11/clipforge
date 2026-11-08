@@ -109,8 +109,14 @@ def test_fr_set_01_whisper_model_cache_is_reported(client: TestClient, app_env: 
     (models / "models--Systran--faster-whisper-small").mkdir()  # incomplete: no model.bin
     body = client.get("/api/settings").json()
     assert body["models_cached"]["whisper"] == ["large-v3-turbo"]
+    # The GPU model is cached: only the CPU fallback is mentioned, as a conditional note.
+    assert not any("'large-v3-turbo'" in w for w in body["warnings"])
+    assert any(
+        "fallback" in w and "only if a transcription runs without a GPU" in w and "480 MB" in w
+        for w in body["warnings"]
+    )
     changed = client.patch("/api/settings", json={"values": {"whisper_model": "medium"}}).json()
-    assert any("'medium' is not downloaded" in w for w in changed["warnings"])
+    assert any("'medium' is not downloaded" in w and "1.5 GB" in w for w in changed["warnings"])
 
 
 # ---- layering: jobs read the effective settings -----------------------------------------------

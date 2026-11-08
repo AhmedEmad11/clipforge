@@ -96,6 +96,20 @@ def _plain(value: Any) -> Any:
     return value.value if isinstance(value, SourceLanguage) else value
 
 
+_WHISPER_SIZES = {
+    "tiny": "about 75 MB",
+    "base": "about 145 MB",
+    "small": "about 480 MB",
+    "medium": "about 1.5 GB",
+    "large-v3-turbo": "about 1.6 GB",
+    "large-v3": "about 3.1 GB",
+}
+
+
+def _model_size(name: str) -> str:
+    return _WHISPER_SIZES.get(name, "size unknown")
+
+
 def cached_whisper_models(models_dir: str) -> list[str]:
     """Whisper models already downloaded under models_dir/whisper (Hugging Face cache layout)."""
     root = Path(models_dir) / "whisper"
@@ -138,13 +152,24 @@ class AppSettingsService:
         ]
         cached = cached_whisper_models(effective.models_dir)
         warnings: list[str] = []
-        for key in ("whisper_model", "whisper_cpu_model"):
-            name = getattr(effective, key)
-            if name not in cached:
-                warnings.append(
-                    f"Whisper model '{name}' is not downloaded yet. It downloads on the next "
-                    "transcription (about 1.6 GB for large-v3-turbo) and needs internet."
-                )
+        # The GPU model is used unless the device is forced to CPU; the CPU model only runs without
+        # a GPU (or when forced), so a missing CPU model is just a note, not a pending download.
+        gpu_name, cpu_name = effective.whisper_model, effective.whisper_cpu_model
+        if effective.whisper_device != "cpu" and gpu_name not in cached:
+            warnings.append(
+                f"Whisper model '{gpu_name}' is not downloaded yet. It downloads on the next "
+                f"transcription ({_model_size(gpu_name)}) and needs internet."
+            )
+        if cpu_name not in cached:
+            when = (
+                "on the next transcription"
+                if effective.whisper_device == "cpu"
+                else "only if a transcription runs without a GPU"
+            )
+            warnings.append(
+                f"CPU fallback Whisper model '{cpu_name}' is not downloaded yet. It downloads "
+                f"{when} ({_model_size(cpu_name)}) and needs internet."
+            )
         return SettingsView(
             settings=items,
             models_cached=ModelsCached(
