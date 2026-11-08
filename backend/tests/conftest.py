@@ -89,7 +89,7 @@ def app_env(
     from app.queue import get_redis
 
     conn = get_redis()
-    for name in ("default", "gpu"):
+    for name in ("default", "gpu", "render"):
         Queue(prefix + name, connection=conn).delete(delete_jobs=True)
     get_engine().dispose()
     clear_caches()

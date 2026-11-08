@@ -16,7 +16,9 @@ from app.config import Settings
 from app.core import highlights as hl
 from app.core.transcript import Segment, Word
 from app.models.candidate import Candidate
+from app.models.clip import ClipVersion
 from app.models.transcript import TranscriptSegment, TranscriptWord
+from app.pipeline.clips import create_missing_clips, enqueue_render
 from app.schemas.highlights import CandidateProposal
 
 log = logging.getLogger(__name__)
@@ -226,7 +228,20 @@ def sort_key(c: Candidate) -> tuple[int, int, float, float, str]:
     return (0 if c.kept else 1, c.rank or 0, -c.score, c.start_s, str(c.id))
 
 
-def on_candidates_changed(session: Session, source_id: UUID) -> None:
-    """Hook for Phase 4: re-render the clips of the kept candidates after a re-merge
-    (FR-HLT-11). Intentionally a no-op until rendering exists."""
-    return None
+def on_candidates_changed(
+    session: Session, source_id: UUID, settings: Settings
+) -> list[ClipVersion]:
+    """Create a clip with version 1 for every kept candidate that has none (FR-RND-01, FR-HLT-11).
+
+    Called after detection and after a Claude import re-merged the list. Idempotent, and clips
+    of candidates that dropped out are kept. Returns the new versions; the caller commits and
+    then calls `render_new_clips` so the worker never sees a job for an uncommitted row."""
+    if not settings.auto_render:
+        return []
+    return create_missing_clips(session, source_id, settings)
+
+
+def render_new_clips(session: Session, versions: Sequence[ClipVersion]) -> None:
+    """Enqueue the render of each version (after the transaction that created it committed)."""
+    for version in versions:
+        enqueue_render(session, version)

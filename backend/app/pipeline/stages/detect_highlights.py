@@ -23,6 +23,8 @@ from app.pipeline.highlights import (
     load_segments,
     load_signals,
     merge_source,
+    on_candidates_changed,
+    render_new_clips,
     replace_origin,
 )
 from app.prompts.loader import PROMPT_VERSION, load_schema, render_window_prompt
@@ -156,7 +158,12 @@ def run(ctx: StageContext) -> dict[str, Any]:
 
     replace_origin(ctx.session, ctx.source_id, ORIGIN, rows)
     merged = merge_source(ctx.session, ctx.source_id, settings)
+    # Auto-render (FR-RND-01): commit first so the render worker can see the new rows.
+    new_versions = on_candidates_changed(ctx.session, ctx.source_id, settings)
+    ctx.session.commit()
+    render_new_clips(ctx.session, new_versions)
     return {
+        "clips_queued": len(new_versions),
         "windows": len(windows),
         "windows_done": len(windows),
         "proposals": proposals,

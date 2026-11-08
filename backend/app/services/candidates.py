@@ -18,6 +18,7 @@ from app.pipeline.highlights import (
     load_signals,
     merge_source,
     on_candidates_changed,
+    render_new_clips,
     replace_origin,
     sort_key,
 )
@@ -109,6 +110,7 @@ class CandidateService:
         ]
         replace_origin(self.session, source_id, IMPORT_ORIGIN, rows)
         merged = merge_source(self.session, source_id, self.settings)
-        on_candidates_changed(self.session, source_id)
+        new_versions = on_candidates_changed(self.session, source_id, self.settings)
         self.session.commit()
+        render_new_clips(self.session, new_versions)
         return [c for c in merged if c.kept]
