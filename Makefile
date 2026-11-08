@@ -4,7 +4,7 @@ COMPOSE := docker compose $(ENV_ARG) -f $(COMPOSE_FILE)
 CLIPFORGE_HOST_DIR ?= $(HOME)/ClipForge
 HAS_FRONTEND := $(wildcard frontend/package.json)
 
-.PHONY: up down logs migrate lint fmt test test-slow api-types
+.PHONY: up down logs migrate lint fmt test test-slow api-types backup restore
 
 up:
 	mkdir -p $(CLIPFORGE_HOST_DIR)/media $(CLIPFORGE_HOST_DIR)/output $(CLIPFORGE_HOST_DIR)/models \
@@ -49,3 +49,12 @@ test-slow:
 api-types:
 	cd backend && uv run python scripts/dump_openapi.py ../frontend/openapi.json
 	pnpm -C frontend gen:api
+
+# Back up Postgres and the media folder. BACKUP_ARGS="--no-media" or "--exclude-renders" shrink it.
+backup:
+	./scripts/backup.sh $(BACKUP_ARGS)
+
+# Restore: make restore DUMP=~/ClipForge/backups/clipforge-<stamp>.dump [MEDIA=...-media.tar]
+restore:
+	@test -n "$(DUMP)" || { echo "Usage: make restore DUMP=<file.dump> [MEDIA=<file-media.tar>]"; exit 2; }
+	./scripts/restore.sh "$(DUMP)" $(if $(MEDIA),--media "$(MEDIA)")
