@@ -1,4 +1,4 @@
-export type ReviewAction = "keep" | "reject" | "next" | "prev" | "toggle-play" | "edit";
+export type ReviewAction = "keep" | "reject" | "next" | "prev" | "toggle-play" | "edit" | "adjust-end";
 
 /** Keys that run a review action (FR-REV-06). The help hint is built from this list. */
 export const SHORTCUT_HELP: { keys: string; action: ReviewAction; label: string }[] = [
@@ -8,6 +8,7 @@ export const SHORTCUT_HELP: { keys: string; action: ReviewAction; label: string 
   { keys: "↑ / ←", action: "prev", label: "Previous clip" },
   { keys: "Space", action: "toggle-play", label: "Play / pause" },
   { keys: "E", action: "edit", label: "Edit panel" },
+  { keys: "A", action: "adjust-end", label: "Adjust end" },
 ];
 
 const KEY_ACTIONS: Record<string, ReviewAction> = {
@@ -20,6 +21,7 @@ const KEY_ACTIONS: Record<string, ReviewAction> = {
   ArrowLeft: "prev",
   " ": "toggle-play",
   e: "edit",
+  a: "adjust-end",
 };
 
 /** True for elements where typing or native key handling must win over shortcuts. */
