@@ -4,7 +4,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app import __version__
-from app.api import candidates, clips, health, inbox, jobs, review, sources, transcript
+from app.api import candidates, clips, health, inbox, jobs, review, sources, system, transcript
 from app.api import settings as settings_api
 from app.api.errors import install_error_handlers
 from app.config import get_settings
@@ -31,6 +31,7 @@ def create_app() -> FastAPI:
     app.include_router(clips.router, prefix="/api")
     app.include_router(inbox.router, prefix="/api")
     app.include_router(settings_api.router, prefix="/api")
+    app.include_router(system.router, prefix="/api")
     install_error_handlers(app)
     return app
 

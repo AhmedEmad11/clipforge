@@ -1,6 +1,7 @@
 """Extract-audio stage (FR-TRN-01): 16 kHz mono WAV for Whisper at sources/{id}/audio.wav."""
 
 import contextlib
+from pathlib import Path
 from typing import Any
 
 from app.adapters.video.ffmpeg import MediaToolError, run_extract_audio
@@ -67,3 +68,12 @@ def run(ctx: StageContext) -> dict[str, Any]:
     ctx.storage.atomic_move(temp, destination)
     size = destination.stat().st_size
     return {"audio_path": ctx.storage.relative(destination), "size_bytes": size}
+
+
+def ensure_audio(ctx: StageContext) -> Path:
+    """The extracted WAV, re-created when cleanup removed it (NFR-R3). Extraction is
+    idempotent and writes atomically, so running it inside Transcribe or Analyze audio is safe."""
+    path = ctx.storage.source_dir(ctx.source_id) / AUDIO_NAME
+    if not path.is_file():
+        run(ctx)
+    return path

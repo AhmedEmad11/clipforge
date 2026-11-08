@@ -6,18 +6,12 @@ from app.adapters.video.ffmpeg import MediaToolError, run_loudness_analysis
 from app.pipeline.context import StageContext
 from app.pipeline.errors import StageError
 from app.pipeline.highlights import write_signals
-from app.pipeline.stages.extract_audio import AUDIO_NAME
+from app.pipeline.stages.extract_audio import ensure_audio
 
 
 def run(ctx: StageContext) -> dict[str, Any]:
     ctx.load_source()
-    audio = ctx.storage.source_dir(ctx.source_id) / AUDIO_NAME
-    if not audio.is_file():
-        raise StageError(
-            "the extracted audio is missing",
-            "Retry the Extract audio stage first, then retry this one.",
-            retryable=False,
-        )
+    audio = ensure_audio(ctx)  # re-extracted when cleanup removed it
     try:
         series = run_loudness_analysis(audio, timeout=ctx.settings.analyze_audio_timeout_s)
     except MediaToolError as exc:

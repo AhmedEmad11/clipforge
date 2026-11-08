@@ -19,7 +19,7 @@ from app.core.transcript import RawSegment, Segment, normalize_segments
 from app.models.transcript import TranscriptSegment, TranscriptWord
 from app.pipeline.context import StageContext
 from app.pipeline.errors import StageError
-from app.pipeline.stages.extract_audio import AUDIO_NAME
+from app.pipeline.stages.extract_audio import ensure_audio
 
 log = logging.getLogger(__name__)
 
@@ -71,13 +71,7 @@ def persist_transcript(session: Session, source_id: UUID, segments: list[Segment
 
 def run(ctx: StageContext) -> dict[str, Any]:
     source = ctx.load_source()
-    audio = ctx.storage.source_dir(ctx.source_id) / AUDIO_NAME
-    if not audio.is_file():
-        raise StageError(
-            "the extracted audio is missing",
-            "Retry the Extract audio stage first, then retry this one.",
-            retryable=False,
-        )
+    audio = ensure_audio(ctx)  # re-extracted when cleanup removed it
     settings = ctx.settings
     engine = create_engine(settings)
     choice = engine.resolve()
