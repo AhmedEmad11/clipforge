@@ -2,12 +2,13 @@
 
 | Field | Value |
 |---|---|
-| Version | 0.8 |
+| Version | 0.9 |
 | Owner | Ahmed Emad Mahfouz |
 | Status | Approved scope (2026-11-07) |
 | Related docs | `PLAN.md`, `AGENTS.md` |
 
 **Changelog**
+- 0.9 (2026-11-08): Phase 5 backend (ADR 0009). FR-REV-09 clarified: a clip that is `posted` keeps its file in the output folder (only `to_review` and `rejected` clips have none). Clip times are stored to the millisecond and clips shorter than 1 s are refused (FR-REV-03).
 - 0.8 (2026-11-08): Phase 4 rendering. FR-RND-02 now names a face detector port with UltraFace RFB-320 (ONNX, MIT) as the default implementation instead of MediaPipe, because MediaPipe is a few hundred MB of downloads on a metered connection (§9). Rendering runs on its own `render` queue and `worker-render` service. See ADR 0008.
 - 0.7 (2026-11-08): Arabic deferred. The owner judged Arabic transcripts from `large-v3-turbo` unusable and chose to focus the MVP on English. The language field, inbox `ar/`/`en/` folders, re-transcription and the RTL transcript viewer stay as built, but Arabic transcript quality, Arabic highlight prompts and Arabic captions (FR-RND-12) are out of MVP scope (§8, §9).
 - 0.6 (2026-11-07): Source language is chosen, not detected. Arabic and English are supported (§2.4). FR-TRN-06 rewritten: the language is picked per source and passed to Whisper, with no auto-detect and no English-only check (`require_english` and `language_reject_probability` removed, `default_language` added). New FR-SRC-10 (inbox `ar/` and `en/` language folders) and FR-TRN-07 (change the language and re-transcribe). Arabic RTL captions moved from "later" to FR-RND-12. Accepted Arabic accuracy trade-off with `large-v3-turbo` (§9).
@@ -186,7 +187,7 @@ Review happens after rendering. Statuses: `to_review`, `kept`, `rejected`, `post
 | FR-REV-06 | Keyboard shortcuts cover keep, reject, next and previous. | S |
 | FR-REV-07 | The owner can create a clip manually by selecting a range in the transcript (`origin = manual`). | S |
 | FR-REV-08 | The owner can download a single clip MP4 or a batch ZIP of MP4s. | M |
-| FR-REV-09 | **Output folder.** When the owner keeps a clip, its MP4 is copied to a host folder (default `~/ClipForge/output/<video name>/`). Rejected clips never land there. Re-cutting a kept clip replaces its file there. | M |
+| FR-REV-09 | **Output folder.** When the owner keeps a clip, its MP4 is copied to a host folder (default `~/ClipForge/output/<video name>/`). Rejected clips never land there. Re-cutting a kept clip replaces its file there. A `posted` clip keeps its file. | M |
 
 ### 4.6 Log (FR-LOG)
 

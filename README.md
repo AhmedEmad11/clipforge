@@ -38,7 +38,7 @@ curl localhost:8000/api/jobs/<job_id>
 |---|---|
 | `~/ClipForge/inbox/` | Drop videos here. Files are imported once they stop changing, then moved into `media/` (FR-SRC-07, FR-SRC-09). |
 | `~/ClipForge/media/` | App storage for sources (`sources/<id>/...`). Do not edit by hand. |
-| `~/ClipForge/output/` | Kept clips are copied here. |
+| `~/ClipForge/output/` | Kept and posted clips are copied here as `<video name>/<NN>-<title>.mp4` (FR-REV-09). Rejected clips never appear. Re-cutting a kept clip replaces its file. |
 
 Inbox subfolders set the permission (FR-SRC-08): `inbox/own/` is your own content, `inbox/campaign/<name>/` is campaign or creator permission with note `<name>`, `inbox/other/<note>/` is `other` with note `<note>`. Files anywhere else are listed on the Videos page as "Needs permission" until you set one. Unsupported files stay in place and are listed with the reason.
 

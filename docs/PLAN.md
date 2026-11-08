@@ -104,6 +104,8 @@ Build in this order, with a test clip after each step:
 - Log page: videos and clips, status, notes, post links with platform/URL/date, auto `posted` status (FR-LOG-01 to 05).
 - Should-haves: hook alternatives via Gemma (FR-REV-05), keyboard shortcuts (FR-REV-06), manual clip from transcript selection (FR-REV-07).
 
+**Status (2026-11-08): backend done, UI pending.** Review queue API (one page in two queries, tested with 1,000 clips), keep/reject/notes, output folder copy/replace/remove, trimming context, hook alternatives job, manual clips, single and ZIP downloads, post links and the Log are built and tested (ADR 0009). The review and Log pages are not built yet.
+
 **Exit criteria:** the owner can review 20 clips in about 15 minutes (NFR-U1), download the kept ones and log post links for them.
 
 ---
