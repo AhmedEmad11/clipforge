@@ -69,6 +69,8 @@ Personal tool that turns long-form videos into short vertical clips ready for re
 
 **Exit criteria:** a source yields 15 scored, non-overlapping, well-bounded candidates recording origin, model and prompt version. A Claude import merges into the same list.
 
+**Status (2026-11-08): done.** A 60-minute source yields 15 non-overlapping 23–58 s candidates (origin, model and prompt version recorded); a Claude import merged with a +10 agreement bonus. Timing on the RTX 3060: transcribe 197 s + detect_highlights 644 s ≈ 14 min (NFR-P1 is 15 min). About 7 min of that is the cold Gemma load in WSL, which varies from 2 to 7 min (ADR 0007).
+
 ---
 
 ## Phase 4 — Rendering (≈ 6–8 days, the hardest phase)
