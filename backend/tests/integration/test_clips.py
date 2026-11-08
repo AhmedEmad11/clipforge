@@ -156,6 +156,11 @@ def test_fr_rnd_01_auto_render_is_idempotent_across_reruns_and_imports(
     run_detect(source_id)  # candidates are rebuilt with new ids; clips must not be duplicated
     assert {c["id"] for c in clips(client, sid)} == first
     assert queued_jobs() == 4
+    # Existing clips are relinked to the rebuilt candidates, so they keep a title and a score.
+    new_ids = {c["id"] for c in kept(client, sid)}
+    listed = client.get(f"/api/clips?source_id={sid}").json()["items"]
+    assert all(c["candidate_id"] in new_ids for c in listed)
+    assert all(c["title"] and c["score"] is not None for c in listed)
     # A re-import re-merges: the unchanged kept list creates nothing new.
     res = client.post(
         f"/api/sources/{sid}/candidates/import", json={"content": '{"candidates": []}'}

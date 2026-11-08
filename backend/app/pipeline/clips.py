@@ -91,6 +91,40 @@ def create_version(
     return version
 
 
+def relink_orphaned_clips(
+    session: Session, clips: list[Clip], kept: list[Candidate], settings: Settings
+) -> int:
+    """Re-attach detected clips whose candidate was replaced by a detection re-run.
+
+    Re-running detection rebuilds candidate rows, so `clips.candidate_id` is set to NULL and the
+    clip loses its title and score in the review queue. Each orphaned detected clip is linked to
+    the kept candidate its latest version overlaps most (at least the dedup threshold), one clip
+    per candidate. The clip's renders are not changed. Returns how many clips were relinked."""
+    taken = {c.candidate_id for c in clips if c.candidate_id}
+    relinked = 0
+    for clip in clips:
+        if clip.candidate_id is not None or clip.origin != "detected":
+            continue
+        latest = max(clip.versions, key=lambda v: v.version, default=None)
+        if latest is None:
+            continue
+        best: Candidate | None = None
+        best_ratio = settings.highlight_dedup_threshold
+        for cand in kept:
+            if cand.id in taken:
+                continue
+            ratio = overlap_ratio(cand.start_s, cand.end_s, latest.start_s, latest.end_s)
+            if ratio >= best_ratio and (best is None or ratio > best_ratio):
+                best, best_ratio = cand, ratio
+        if best is not None:
+            clip.candidate_id = best.id
+            taken.add(best.id)
+            relinked += 1
+    if relinked:
+        session.flush()
+    return relinked
+
+
 def create_missing_clips(
     session: Session, source_id: UUID, settings: Settings
 ) -> list[ClipVersion]:
@@ -108,6 +142,7 @@ def create_missing_clips(
         )
     )
     clips = list(session.scalars(select(Clip).where(Clip.source_id == source_id)))
+    relink_orphaned_clips(session, clips, kept, settings)
     linked = {c.candidate_id for c in clips if c.candidate_id}
     ranges: list[tuple[float, float]] = []
     for clip in clips:
