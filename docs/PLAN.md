@@ -123,6 +123,8 @@ Build in this order, with a test clip after each step:
 
 **Exit criteria:** the full loop runs end to end on a real source: source in, clips reviewed and downloaded, post links logged.
 
+**Exit check (2026-11-08):** passed on a copy of the owner's real 18.5-minute English video. It was dropped in `inbox/own/en/` at 03:35:50, and all 10 clips were rendered by 03:42:51 with no manual step (transcribe 55 s, detect_highlights 189 s, renders ~10 s each). Then, in the real UI: two clips kept and one rejected with K/R (the kept ones were copied to `~/ClipForge/output/<video>/`), the kept-clips ZIP downloaded, and a YouTube Shorts link added on /log, which marked the clip `posted`. The test source was deleted afterwards. Note: deleting a source leaves its output-folder files (they are the owner's deliverables).
+
 ---
 
 ## Later phases
