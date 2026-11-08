@@ -414,3 +414,32 @@ def test_owner_rule_never_mid_word_and_within_limits_for_any_input() -> None:
             if span is not None:
                 assert span.start_s in starts and span.end_s in ends
                 assert 20.0 <= span.duration_s <= 70.0
+
+
+def test_full_stop_before_a_lowercase_word_is_not_a_sentence_end() -> None:
+    # "set." is followed by lowercase "that": Whisper's stop is mid-thought. Other stops in this
+    # transcript are followed by capitals, so case is trusted.
+    words = [
+        "One",
+        "thing.",
+        "Then",
+        "set",
+        "after",
+        "set.",
+        "that",
+        "you",
+        "earn",
+        "it.",
+        "Next",
+        "bit.",
+    ]
+    index = hl.TranscriptIndex(punctuated([(0.0, words)]))
+    assert index.is_sentence_end(1) and not index.is_sentence_end(5) and index.is_sentence_end(9)
+    assert index.next_sentence_end(4) == 9
+
+
+def test_lowercase_transcripts_keep_every_full_stop() -> None:
+    # When Whisper did not capitalize, case says nothing: all full stops count.
+    words = ["one", "thing.", "then", "set.", "that", "it.", "next", "bit."]
+    index = hl.TranscriptIndex(punctuated([(0.0, words)]))
+    assert index.is_sentence_end(1) and index.is_sentence_end(3) and index.is_sentence_end(5)

@@ -113,6 +113,14 @@ CLAUSE_END = (",", ";", ":", "—", "–")
 _TRAILING = "\"'”’)]}»"
 
 
+CASE_TRUST_RATIO = 0.6  # share of full stops followed by a capital for case to be trusted
+
+
+def _starts_lower(text: str) -> bool:
+    stripped = text.strip().lstrip(_TRAILING + "\"'“‘([{«¿¡")
+    return bool(stripped) and stripped[0].islower()
+
+
 def _ends_with(text: str, marks: tuple[str, ...]) -> bool:
     return text.strip().rstrip(_TRAILING).endswith(marks)
 
@@ -139,8 +147,25 @@ class TranscriptIndex:
         self.min_word = min(self._word_segment) if self._word_segment else 0
         self.max_word = max(self._word_segment) if self._word_segment else -1
         self._pos = {idx: pos for pos, idx in enumerate(self.words)}
-        self._ends = [p for p, idx in enumerate(self.words) if self.is_sentence_end(idx)]
+        marked = [
+            p for p, idx in enumerate(self.words) if _ends_with(self._text[idx], SENTENCE_END)
+        ]
+        # Whisper sometimes puts a full stop mid-thought ("set after set. that you have to...").
+        # When the transcript is well capitalized, a real sentence end is followed by a capital
+        # (or a digit, or nothing); a lowercase next word means the "full stop" is not an end.
+        following = [self._next_text(p) for p in marked]
+        capitalized = sum(1 for t in following if t is None or not _starts_lower(t))
+        self._trust_case = bool(marked) and capitalized / len(marked) >= CASE_TRUST_RATIO
+        self._ends = [
+            p
+            for p, t in zip(marked, following, strict=True)
+            if not (self._trust_case and t is not None and _starts_lower(t))
+        ]
+        self._end_set = {self.words[p] for p in self._ends}
         self.has_sentences = bool(self._ends)
+
+    def _next_text(self, pos: int) -> str | None:
+        return self._text[self.words[pos + 1]] if pos + 1 < len(self.words) else None
 
     def __bool__(self) -> bool:
         return bool(self.segments)
@@ -155,7 +180,7 @@ class TranscriptIndex:
         return self._text[word_idx]
 
     def is_sentence_end(self, word_idx: int) -> bool:
-        return _ends_with(self._text[word_idx], SENTENCE_END)
+        return word_idx in self._end_set
 
     def next_sentence_end(self, word_idx: int) -> int | None:
         """The first sentence-ending word strictly after `word_idx`."""
