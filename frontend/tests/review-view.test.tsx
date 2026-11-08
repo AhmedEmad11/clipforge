@@ -25,6 +25,17 @@ vi.mock("@/lib/api/clips", async (orig) => {
     ...Object.fromEntries(Object.entries(m).map(([k, f]) => [k, (...a: unknown[]) => f(...a)])),
   };
 });
+vi.mock("@/lib/api/settings", async (orig) => ({
+  ...(await orig<typeof import("@/lib/api/settings")>()),
+  fetchSettings: async () => ({
+    settings: [
+      { key: "clip_max_s", value: 60 },
+      { key: "clip_overrun_s", value: 10 },
+    ],
+    models_cached: {},
+    warnings: [],
+  }),
+}));
 vi.mock("@/lib/api/sources", async (orig) => ({
   ...(await orig<typeof import("@/lib/api/sources")>()),
   fetchSources: async () => [{ id: "s1", original_filename: "talk.mp4", url: null }],
@@ -288,5 +299,116 @@ describe("Edit panel and re-cut", () => {
     expect(alert).toHaveTextContent("Render failed: ffmpeg exited 1");
     await userEvent.click(within(alert).getByRole("button", { name: "Retry render" }));
     expect(m.retryVersion).toHaveBeenCalledWith("c1-v2");
+  });
+});
+
+describe("Adjusting the end (FR-REV-03)", () => {
+  const endWords = [
+    { idx: 0, start_s: 27, end_s: 27.9, text: "so", in_clip: true },
+    { idx: 1, start_s: 28, end_s: 28.9, text: "gym.", in_clip: true },
+    { idx: 2, start_s: 29, end_s: 29.9, text: "then", in_clip: true },
+    { idx: 3, start_s: 30.1, end_s: 30.9, text: "we", in_clip: false },
+    { idx: 4, start_s: 31, end_s: 31.9, text: "left.", in_clip: false },
+    { idx: 5, start_s: 32, end_s: 32.9, text: "ok", in_clip: false },
+  ];
+
+  async function openEdit() {
+    m.fetchClipContext.mockResolvedValue({
+      clip_id: "c1",
+      version_id: "c1-v1",
+      start_s: 10,
+      end_s: 30,
+      source_duration_s: 600,
+      words: endWords,
+    });
+    wrap();
+    await screen.findByRole("heading", { name: "Clip c1" });
+    await userEvent.click(screen.getByRole("button", { name: /^Edit/ }));
+    const form = await screen.findByRole("form", { name: "Edit clip" });
+    const strip = await within(form).findByRole("group", { name: "Pick the end word" });
+    return { form, strip };
+  }
+
+  it("dims words after the end and marks sentence ends", async () => {
+    const { strip } = await openEdit();
+    const gym = within(strip).getByRole("button", { name: "End after: 'gym.' at 0:28.9" });
+    expect(gym).toHaveAttribute("data-sentence-end", "true");
+    expect(gym).toHaveAttribute("data-in-clip", "true");
+    const we = within(strip).getByRole("button", { name: /'we'/ });
+    expect(we).toHaveAttribute("data-in-clip", "false");
+    expect(we).toHaveAttribute("data-sentence-end", "false");
+    expect(within(strip).getByRole("button", { name: /'then'/ })).toHaveAttribute("aria-pressed", "false");
+  });
+
+  it("clicking a word sets the end and re-cuts with end_s", async () => {
+    m.recutClip.mockResolvedValue(version({ id: "c1-v2", clip_id: "c1", version: 2 }));
+    const { form, strip } = await openEdit();
+    await userEvent.click(within(strip).getByRole("button", { name: /'left\.'/ }));
+    expect(within(strip).getByRole("button", { name: /'left\.'/ })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByTestId("end-value")).toHaveTextContent("31.900 s");
+    await userEvent.click(within(form).getByRole("button", { name: "Re-cut" }));
+    await waitFor(() => expect(m.recutClip).toHaveBeenCalledWith("c1", { end_s: 31.9 }));
+  });
+
+  it("jumps to the next and previous full stop", async () => {
+    const { form } = await openEdit();
+    await userEvent.click(within(form).getByRole("button", { name: "Next full stop" }));
+    expect(screen.getByTestId("end-value")).toHaveTextContent("31.900 s");
+    await userEvent.click(within(form).getByRole("button", { name: "Previous full stop" }));
+    expect(screen.getByTestId("end-value")).toHaveTextContent("28.900 s");
+  });
+
+  it("sets the end at the playhead, snapped to the spoken word", async () => {
+    const { form } = await openEdit();
+    const video = document.querySelector("video[aria-label^='Clip player']") as HTMLVideoElement;
+    // clip-relative 19.5 s = source 29.5 s, inside "then" (29 - 29.9)
+    Object.defineProperty(video, "currentTime", { value: 19.5, configurable: true });
+    await userEvent.click(within(form).getByRole("button", { name: "End at playhead" }));
+    expect(screen.getByTestId("end-value")).toHaveTextContent("29.900 s");
+  });
+
+  it("accepts exact times and rejects invalid ones", async () => {
+    m.recutClip.mockResolvedValue(version({ id: "c1-v2", clip_id: "c1", version: 2 }));
+    const { form } = await openEdit();
+    const input = within(form).getByLabelText("End time");
+    await userEvent.clear(input);
+    await userEvent.type(input, "nope{Enter}");
+    expect(await within(form).findByText(/Enter seconds like 320.5/)).toBeInTheDocument();
+    await userEvent.clear(input);
+    await userEvent.type(input, "9:99{Enter}");
+    expect(await within(form).findByText(/Enter seconds like/)).toBeInTheDocument();
+    await userEvent.clear(input);
+    await userEvent.type(input, "700{Enter}");
+    expect(await within(form).findByText(/within the video/)).toBeInTheDocument();
+    await userEvent.clear(input);
+    await userEvent.type(input, "0:35.5{Enter}");
+    expect(screen.getByTestId("end-value")).toHaveTextContent("35.500 s");
+    expect(m.recutClip).not.toHaveBeenCalled(); // Enter in the field must not submit the form
+  });
+
+  it("warns when the pending length is over max plus overrun", async () => {
+    const { form } = await openEdit();
+    expect(within(form).queryByText(/Longer than/)).not.toBeInTheDocument();
+    const input = within(form).getByLabelText("End time");
+    await userEvent.clear(input);
+    await userEvent.type(input, "90{Enter}");
+    expect(await within(form).findByText(/Longer than the 70 s limit/)).toBeInTheDocument();
+    expect(screen.getByTestId("pending-length")).toHaveTextContent("Length 80.0 s");
+  });
+
+  it("A opens the edit panel and focuses the end controls, but not while typing", async () => {
+    wrap();
+    await screen.findByRole("heading", { name: "Clip c1" });
+    await userEvent.keyboard("a");
+    const end = await screen.findByLabelText("End controls");
+    await waitFor(() => expect(end).toHaveFocus());
+    const hook = screen.getByLabelText("Hook text");
+    await userEvent.click(hook);
+    await userEvent.type(hook, "a");
+    expect(hook).toHaveFocus();
+    expect(hook).toHaveValue("Old hooka");
+    expect(screen.getByTestId("shortcut-help")).toHaveTextContent("Adjust end");
+    await userEvent.click(screen.getByRole("button", { name: /^Adjust end/ }));
+    await waitFor(() => expect(end).toHaveFocus());
   });
 });

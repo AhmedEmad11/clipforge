@@ -38,6 +38,9 @@ interface Props {
   deciding: boolean;
   editOpen: boolean;
   onToggleEdit: () => void;
+  onAdjustEnd: () => void;
+  focusEnd: boolean;
+  onFocusEndHandled: () => void;
   recutting: boolean;
   recutError: string | null;
   onRecut: (req: RecutRequest) => void;
@@ -191,6 +194,9 @@ export function ClipFocus(p: Props) {
             >
               Edit <kbd className="ml-1 text-xs opacity-80">E</kbd>
             </Button>
+            <Button variant="outline" aria-keyshortcuts="A" onClick={p.onAdjustEnd}>
+              Adjust end <kbd className="ml-1 text-xs opacity-80">A</kbd>
+            </Button>
             {ready && shown && (
               <a
                 href={downloadUrl(clip.id, shown.id)}
@@ -233,6 +239,11 @@ export function ClipFocus(p: Props) {
               recutting={p.recutting}
               error={p.recutError}
               onRecut={p.onRecut}
+              sourceId={clip.source_id}
+              playerVersion={shown}
+              videoRef={p.videoRef}
+              focusEnd={p.focusEnd}
+              onFocusEndHandled={p.onFocusEndHandled}
             />
             <VersionsList
               versions={clip.versions}

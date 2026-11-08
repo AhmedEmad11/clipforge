@@ -63,6 +63,7 @@ export function ReviewView({ initialClipId = null, initialSourceId = null }: Rev
   const [selectedId, setSelectedId] = useState<string | null>(initialClipId);
   const [checked, setChecked] = useState<Set<string>>(new Set());
   const [editOpen, setEditOpen] = useState(false);
+  const [focusEnd, setFocusEnd] = useState(false);
   const [viewVersionId, setViewVersionId] = useState<string | null>(null);
   const [rejectReason, setRejectReason] = useState("");
   const [outputErrors, setOutputErrors] = useState<Record<string, string>>({});
@@ -215,6 +216,12 @@ export function ReviewView({ initialClipId = null, initialSourceId = null }: Rev
     else v.pause();
   }, []);
 
+  const adjustEnd = useCallback(() => {
+    setEditOpen(true);
+    setFocusEnd(true);
+  }, []);
+  const handleFocusEndDone = useCallback(() => setFocusEnd(false), []);
+
   const onAction = useCallback(
     (a: ReviewAction) => {
       if (a === "keep") decideCurrent("kept");
@@ -223,8 +230,9 @@ export function ReviewView({ initialClipId = null, initialSourceId = null }: Rev
       else if (a === "prev") go(-1);
       else if (a === "toggle-play") togglePlay();
       else if (a === "edit") setEditOpen((o) => !o);
+      else if (a === "adjust-end") adjustEnd();
     },
-    [decideCurrent, go, togglePlay],
+    [decideCurrent, go, togglePlay, adjustEnd],
   );
   useReviewShortcuts(onAction, !confirmDelete);
 
@@ -350,6 +358,9 @@ export function ReviewView({ initialClipId = null, initialSourceId = null }: Rev
         deciding={decide.isPending}
         editOpen={editOpen}
         onToggleEdit={() => setEditOpen((o) => !o)}
+        onAdjustEnd={adjustEnd}
+        focusEnd={focusEnd}
+        onFocusEndHandled={handleFocusEndDone}
         recutting={recut.isPending}
         recutError={recutError}
         onRecut={(req) => recut.mutate(req)}
