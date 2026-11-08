@@ -42,6 +42,9 @@ class Settings(BaseSettings):
     transcribe_timeout_s: int = 3 * 3600
     analyze_audio_timeout_s: int = 3600
     detect_highlights_timeout_s: int = 3 * 3600
+    render_timeout_s: int = 3600
+    render_max_attempts: int = 2  # total tries per render job (NFR-R2)
+    render_retry_delay_s: int = 30  # multiplied by retry_backoff_scale
 
     # Transcription (FR-TRN-02/03/06/09). Models are cached under models_dir/whisper so the
     # ~1.6 GB large-v3-turbo download happens once.
@@ -74,6 +77,38 @@ class Settings(BaseSettings):
     llm_max_retries: int = 2  # extra tries after invalid output (FR-HLT-08)
     llm_timeout_s: float = 600.0
     llm_keep_alive: str = "5m"
+
+    # Rendering (FR-RND-01..11). See ADR 0008.
+    auto_render: bool = True  # render every kept candidate when detection finishes (FR-RND-01)
+    render_default_layout: str = "auto_crop"  # auto_crop | fit_blur | split (FR-RND-03)
+    render_preset: str = "veryfast"  # libx264 preset: speed vs size (NFR-P2)
+    render_crf: int = 21
+    render_audio_bitrate: str = "160k"
+    render_threads: int = 0  # 0 = let ffmpeg decide
+    render_target_lufs: float = -14.0  # FR-RND-07
+    render_true_peak_db: float = -1.5
+    hook_seconds: float = 3.0  # FR-RND-06
+    thumbnail_default_s: float = 1.0  # FR-RND-10: clip-relative time of the default cover frame
+    # Per-platform max durations in seconds (FR-RND-08). Platforms change these limits; adjust here.
+    platform_limit_tiktok_s: float = 600.0
+    platform_limit_youtube_shorts_s: float = 180.0
+    platform_limit_instagram_reels_s: float = 180.0
+    # Face tracking (FR-RND-02): samples per second, detector confidence, crop smoothing.
+    face_sample_fps: float = 3.0
+    face_min_confidence: float = 0.6
+    face_nms_iou: float = 0.3
+    crop_ema_tau_s: float = 0.4  # time constant of the exponential smoothing
+    crop_dead_zone: float = 0.10  # fraction of the crop width the face may drift without panning
+    crop_max_speed: float = 0.6  # crop widths per second, the fastest allowed pan
+    crop_hold_s: float = 1.5  # keep the last position this long when the face is lost
+
+    @property
+    def platform_limits(self) -> dict[str, float]:
+        return {
+            "tiktok": self.platform_limit_tiktok_s,
+            "youtube_shorts": self.platform_limit_youtube_shorts_s,
+            "instagram_reels": self.platform_limit_instagram_reels_s,
+        }
 
 
 @lru_cache

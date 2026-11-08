@@ -111,21 +111,25 @@ def parse_progress_line(line: str, duration_s: float | None) -> float | None:
     return min(1.0, max(0.0, seconds / duration_s))
 
 
-def run_extract_audio(
-    src: str | Path,
-    dst: str | Path,
+def run_ffmpeg_progress(
+    args: list[str],
     *,
     duration_s: float | None = None,
     on_progress: Callable[[float], None] | None = None,
     timeout: float = 3600,
-) -> None:
-    """Extract the first audio stream to `dst`. Raises MediaToolError on any failure."""
+    cwd: str | Path | None = None,
+) -> str | None:
+    """Run ffmpeg (args must include `-progress pipe:1`), reporting the fraction done.
+
+    Returns None on success, else the last error line ffmpeg printed. Raises MediaToolError
+    when ffmpeg is missing or the timeout passes (the process is killed first)."""
     try:
         proc = subprocess.Popen(  # noqa: S603
-            build_extract_audio_args(src, dst),
+            args,
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
             text=True,
+            cwd=cwd,
         )
     except OSError as exc:  # FileNotFoundError, or PermissionError when PATH has a bad entry
         raise MediaToolError("ffmpeg is not installed on this worker") from exc
@@ -150,8 +154,29 @@ def run_extract_audio(
         proc.wait()
         raise
     if returncode != 0:
-        detail = (errors or ["unknown error"])[-1].replace(str(src), "the file")
-        raise MediaToolError(f"ffmpeg could not extract the audio: {detail}")
+        return (errors or ["unknown error"])[-1]
+    return None
+
+
+def run_extract_audio(
+    src: str | Path,
+    dst: str | Path,
+    *,
+    duration_s: float | None = None,
+    on_progress: Callable[[float], None] | None = None,
+    timeout: float = 3600,
+) -> None:
+    """Extract the first audio stream to `dst`. Raises MediaToolError on any failure."""
+    detail = run_ffmpeg_progress(
+        build_extract_audio_args(src, dst),
+        duration_s=duration_s,
+        on_progress=on_progress,
+        timeout=timeout,
+    )
+    if detail is not None:
+        raise MediaToolError(
+            f"ffmpeg could not extract the audio: {detail.replace(str(src), 'the file')}"
+        )
 
 
 def build_loudness_args(src: str | Path) -> list[str]:

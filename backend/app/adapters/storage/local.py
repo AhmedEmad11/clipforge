@@ -27,6 +27,10 @@ class LocalStorage:
     def source_dir_exists(self, source_id: UUID) -> bool:
         return self.source_dir(source_id).is_dir()
 
+    def clip_dir(self, source_id: UUID, clip_id: UUID) -> Path:
+        """Renders of one clip: sources/{source}/clips/{clip}/v{n}.mp4 (ADR 0008)."""
+        return self.source_dir(source_id) / "clips" / str(clip_id)
+
     def part_path(self, source_id: UUID) -> Path:
         return self.source_dir(source_id) / "upload.part"
 

@@ -14,7 +14,8 @@ from app.config import get_settings
 log = logging.getLogger(__name__)
 
 QUEUE_DEFAULT = "default"
-QUEUE_GPU = "gpu"  # reserved for GPU stages (Whisper, face tracking) in later phases
+QUEUE_GPU = "gpu"  # GPU stages: Whisper, highlight detection
+QUEUE_RENDER = "render"  # clip rendering (ffmpeg + face detection), ADR 0008
 
 
 @lru_cache
