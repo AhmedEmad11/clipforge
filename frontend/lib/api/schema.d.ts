@@ -140,6 +140,51 @@ export interface paths {
         delete: operations["delete_source"];
         options?: never;
         head?: never;
+        /**
+         * Update Source
+         * @description Change the campaign, watermark mode or watermark settings of a video. Clips that are
+         *     already rendered keep the watermark they were rendered with; the next re-cut uses the new one
+         *     (FR-CMP-07).
+         */
+        patch: operations["update_source"];
+        trace?: never;
+    };
+    "/api/sources/{source_id}/watermark": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Upload Source Watermark
+         * @description The video's own watermark image is the raw request body (PNG, WEBP or JPG, up to 5 MB).
+         *     Also sets the watermark mode to custom.
+         */
+        put: operations["upload_source_watermark"];
+        post?: never;
+        /** Delete Source Watermark */
+        delete: operations["delete_source_watermark"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sources/{source_id}/watermark/image": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Source Watermark Image */
+        get: operations["get_source_watermark_image"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
         patch?: never;
         trace?: never;
     };
@@ -170,6 +215,181 @@ export interface paths {
         get?: never;
         /** Set Source Language */
         put: operations["set_source_language"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/campaigns": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Campaigns */
+        get: operations["list_campaigns"];
+        put?: never;
+        /** Create Campaign */
+        post: operations["create_campaign"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/campaigns/{campaign_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Campaign */
+        get: operations["get_campaign"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete Campaign
+         * @description Refused (409) while videos are linked: set the campaign to ended instead.
+         */
+        delete: operations["delete_campaign"];
+        options?: never;
+        head?: never;
+        /**
+         * Update Campaign
+         * @description Edit the campaign, its rules text or its checklist (the checklist is replaced whole).
+         */
+        patch: operations["update_campaign"];
+        trace?: never;
+    };
+    "/api/campaigns/{campaign_id}/files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Upload Campaign File
+         * @description The file is the raw request body (PDF, TXT, MD, PNG, JPG or WEBP, up to 20 MB).
+         */
+        post: operations["upload_campaign_file"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/campaigns/{campaign_id}/files/{file_id}/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Download Campaign File */
+        get: operations["download_campaign_file"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/campaigns/{campaign_id}/files/{file_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete Campaign File */
+        delete: operations["delete_campaign_file"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/campaigns/{campaign_id}/watermark": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Upload Campaign Watermark
+         * @description The image is the raw request body (PNG or WEBP with transparency, or JPG; up to 5 MB).
+         *     It replaces any earlier watermark. Existing clips are not re-rendered (FR-CMP-07).
+         */
+        put: operations["upload_campaign_watermark"];
+        post?: never;
+        /** Delete Campaign Watermark */
+        delete: operations["delete_campaign_watermark"];
+        options?: never;
+        head?: never;
+        /** Update Campaign Watermark */
+        patch: operations["update_campaign_watermark"];
+        trace?: never;
+    };
+    "/api/campaigns/{campaign_id}/watermark/image": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Campaign Watermark Image */
+        get: operations["get_campaign_watermark_image"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/campaigns/{campaign_id}/checklist-draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Request Checklist Draft
+         * @description Ask the local model to draft the checklist from the rules text and the TXT or MD files.
+         *     Poll the job; nothing is saved until the owner saves the checklist with a PATCH.
+         */
+        post: operations["request_checklist_draft"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/campaigns/{campaign_id}/checklist-draft/{job_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Checklist Draft */
+        get: operations["get_checklist_draft"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -328,8 +548,52 @@ export interface paths {
          * @description Keep, reject or reset a clip, set notes, title or the reject reason. Keeping copies the
          *     MP4 to the output folder; rejecting or resetting removes it. `output_error` says if that
          *     copy failed.
+         *
+         *     For a video in a campaign, `status: "kept"` is refused with 409 (`code:
+         *     "campaign_rules_failed"`, `failed_rules`) while a campaign check fails. Send the same
+         *     request again with `override_reason` set to a non-empty text to keep it anyway (FR-CMP-10).
          */
         patch: operations["update_clip"];
+        trace?: never;
+    };
+    "/api/clip-versions/{version_id}/manual-checks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Manual Checks
+         * @description Tick or untick manual checks of a clip version; the version is checked again.
+         */
+        put: operations["set_manual_checks"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/clip-versions/{version_id}/rule-checks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Recheck Version
+         * @description Check a rendered version again against the campaign's current checklist.
+         */
+        post: operations["recheck_version"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/clips/{clip_id}/context": {
@@ -731,6 +995,157 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** CampaignCreate */
+        CampaignCreate: {
+            /** Name */
+            name: string;
+            /** Link */
+            link?: string | null;
+            /** Deadline */
+            deadline?: string | null;
+            /**
+             * Status
+             * @default active
+             * @enum {string}
+             */
+            status: "active" | "ended";
+            /** Notes */
+            notes?: string | null;
+            /** Rules Text */
+            rules_text?: string | null;
+            checklist?: components["schemas"]["Checklist"] | null;
+        };
+        /** CampaignFileOut */
+        CampaignFileOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Campaign Id
+             * Format: uuid
+             */
+            campaign_id: string;
+            /** Filename */
+            filename: string;
+            /** Content Type */
+            content_type: string;
+            /** Size Bytes */
+            size_bytes: number;
+            /**
+             * Has Text
+             * @description Text was read from the file (TXT and MD only).
+             */
+            has_text: boolean;
+            /** Text Chars */
+            text_chars: number;
+            /** Download Url */
+            download_url: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /** CampaignList */
+        CampaignList: {
+            /** Items */
+            items: components["schemas"]["CampaignSummary"][];
+        };
+        /** CampaignOut */
+        CampaignOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Link */
+            link: string | null;
+            /** Deadline */
+            deadline: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "active" | "ended";
+            /** Source Count */
+            source_count: number;
+            /** File Count */
+            file_count: number;
+            /** Has Watermark */
+            has_watermark: boolean;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Notes */
+            notes: string | null;
+            /** Rules Text */
+            rules_text: string | null;
+            checklist: components["schemas"]["Checklist"];
+            watermark: components["schemas"]["WatermarkOut"];
+            /** Files */
+            files: components["schemas"]["CampaignFileOut"][];
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /**
+         * CampaignPatch
+         * @description Fields left out are unchanged; `link`, `deadline`, `notes` and `rules_text` of null clear
+         *     them. The checklist is replaced as a whole.
+         */
+        CampaignPatch: {
+            /** Name */
+            name?: string | null;
+            /** Link */
+            link?: string | null;
+            /** Deadline */
+            deadline?: string | null;
+            /** Status */
+            status?: ("active" | "ended") | null;
+            /** Notes */
+            notes?: string | null;
+            /** Rules Text */
+            rules_text?: string | null;
+            checklist?: components["schemas"]["Checklist"] | null;
+        };
+        /** CampaignSummary */
+        CampaignSummary: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Link */
+            link: string | null;
+            /** Deadline */
+            deadline: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "active" | "ended";
+            /** Source Count */
+            source_count: number;
+            /** File Count */
+            file_count: number;
+            /** Has Watermark */
+            has_watermark: boolean;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
         /** CandidateOut */
         CandidateOut: {
             /**
@@ -845,6 +1260,66 @@ export interface components {
             /** Detail */
             detail?: string | null;
         };
+        /**
+         * CampaignChecklist
+         * @description What a clip of the campaign is checked against (FR-CMP-03). Every field is optional.
+         */
+        Checklist: {
+            /**
+             * Min S
+             * @description Shortest clip, seconds.
+             */
+            min_s?: number | null;
+            /**
+             * Max S
+             * @description Longest clip, seconds.
+             */
+            max_s?: number | null;
+            /**
+             * Watermark Required
+             * @default false
+             */
+            watermark_required: boolean;
+            /**
+             * Captions Required
+             * @default false
+             */
+            captions_required: boolean;
+            /** Banned Phrases */
+            banned_phrases?: string[];
+            /** Manual Checks */
+            manual_checks?: components["schemas"]["ManualCheckItem"][];
+        };
+        /**
+         * ChecklistDraftOut
+         * @description Progress of a Gemma draft. The draft is never saved: send it back with a campaign PATCH
+         *     once the owner confirms it (FR-CMP-03).
+         */
+        ChecklistDraftOut: {
+            /** Job Id */
+            job_id: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "queued" | "running" | "done" | "failed";
+            draft?: components["schemas"]["Checklist"] | null;
+            /** Model */
+            model?: string | null;
+            /** Error */
+            error?: string | null;
+        };
+        /** ChecklistDraftStart */
+        ChecklistDraftStart: {
+            /** Job Id */
+            job_id: string;
+            /**
+             * Status
+             * @default queued
+             * @constant
+             */
+            status: "queued";
+        };
         /** CleanupRequest */
         CleanupRequest: {
             /**
@@ -949,6 +1424,13 @@ export interface components {
             /** Version Count */
             version_count: number;
             current_version: components["schemas"]["ClipVersionOut"] | null;
+            /**
+             * Campaign Id
+             * @description Campaign of the clip's video.
+             */
+            campaign_id?: string | null;
+            /** Campaign Name */
+            campaign_name?: string | null;
             /** Versions */
             versions: components["schemas"]["ClipVersionOut"][];
             /** Post Links */
@@ -1044,6 +1526,11 @@ export interface components {
             reject_reason?: string | null;
             /** Title */
             title?: string | null;
+            /**
+             * Override Reason
+             * @description Keep a clip although a campaign check fails: why the owner accepts it (FR-CMP-10). Required then, ignored otherwise.
+             */
+            override_reason?: string | null;
         };
         /** ClipVersionOut */
         ClipVersionOut: {
@@ -1115,6 +1602,22 @@ export interface components {
             video_url: string | null;
             /** Thumbnail Url */
             thumbnail_url: string | null;
+            /** @description The watermark this render carries, or null (FR-CMP-07). */
+            watermark?: components["schemas"]["WatermarkSnapshot"] | null;
+            /** @description Campaign checks of this render; null without a campaign. */
+            rule_results?: components["schemas"]["RuleChecksOut"] | null;
+            /**
+             * Manual Checks
+             * @description Ticked manual checks by check id (FR-CMP-09).
+             */
+            manual_checks?: {
+                [key: string]: boolean;
+            };
+            /**
+             * Rules Override Reason
+             * @description Why the clip was kept although a check failed (FR-CMP-10).
+             */
+            rules_override_reason?: string | null;
         };
         /** ContextWord */
         ContextWord: {
@@ -1292,6 +1795,26 @@ export interface components {
             /** Error */
             error?: string | null;
         };
+        /**
+         * KeepBlocked
+         * @description 409 body when Keep is refused because campaign checks fail (FR-CMP-10).
+         */
+        KeepBlocked: {
+            /** Detail */
+            detail: string;
+            /**
+             * Code
+             * @constant
+             */
+            code: "campaign_rules_failed";
+            /** Failed Rules */
+            failed_rules: components["schemas"]["RuleResultOut"][];
+            /**
+             * Can Override
+             * @description Send override_reason with status=kept to keep anyway.
+             */
+            can_override: boolean;
+        };
         /** LanguageUpdate */
         LanguageUpdate: {
             language: components["schemas"]["SourceLanguage"];
@@ -1355,6 +1878,16 @@ export interface components {
             created_at: string;
             /** Post Links */
             post_links: components["schemas"]["PostLinkOut"][];
+            /**
+             * Rules Passed
+             * @description Campaign checks of the current version; null if none ran.
+             */
+            rules_passed?: boolean | null;
+            /**
+             * Rules Override Reason
+             * @description Why the clip was kept although a check failed (FR-CMP-10).
+             */
+            rules_override_reason?: string | null;
         };
         /** LogPage */
         LogPage: {
@@ -1391,8 +1924,32 @@ export interface components {
             status_counts: {
                 [key: string]: number;
             };
+            /** Campaign Id */
+            campaign_id?: string | null;
+            /** Campaign Name */
+            campaign_name?: string | null;
             /** Clips */
             clips: components["schemas"]["LogClip"][];
+        };
+        /** ManualCheckItem */
+        ManualCheckItem: {
+            /**
+             * Id
+             * @description Stable key (lower-case letters, digits, - and _).
+             */
+            id: string;
+            /** Label */
+            label: string;
+        };
+        /**
+         * ManualChecksIn
+         * @description Tick (true) or untick (false) manual checks of one clip version, by check id.
+         */
+        ManualChecksIn: {
+            /** Checks */
+            checks: {
+                [key: string]: boolean;
+            };
         };
         /**
          * ManualClipRequest
@@ -1608,6 +2165,13 @@ export interface components {
             /** Source Name */
             source_name: string;
             /**
+             * Campaign Id
+             * @description Campaign of the video.
+             */
+            campaign_id?: string | null;
+            /** Campaign Name */
+            campaign_name?: string | null;
+            /**
              * Hook
              * @description The candidate's hook line.
              */
@@ -1684,6 +2248,35 @@ export interface components {
             /** Limit S */
             limit_s?: number | null;
         };
+        /**
+         * RuleChecksOut
+         * @description The checks of one clip version (FR-CMP-09). `passed` is true when no rule fails.
+         */
+        RuleChecksOut: {
+            /** Passed */
+            passed: boolean;
+            /**
+             * Evaluated At
+             * Format: date-time
+             */
+            evaluated_at: string;
+            /** Results */
+            results: components["schemas"]["RuleResultOut"][];
+        };
+        /** RuleResultOut */
+        RuleResultOut: {
+            /**
+             * Rule
+             * @description "length", "watermark", "captions", "banned_phrases" or "manual:<id>".
+             */
+            rule: string;
+            /** Label */
+            label: string;
+            /** Ok */
+            ok: boolean;
+            /** Reason */
+            reason: string;
+        };
         /** SettingItem */
         SettingItem: {
             /** Key */
@@ -1746,6 +2339,15 @@ export interface components {
             status: components["schemas"]["SourceStatus"];
             permission_type: components["schemas"]["PermissionType"];
             language: components["schemas"]["SourceLanguage"];
+            /** Campaign Id */
+            campaign_id: string | null;
+            /** Campaign Name */
+            campaign_name: string | null;
+            /**
+             * Watermark Mode
+             * @enum {string}
+             */
+            watermark_mode: "campaign" | "custom" | "none";
             /** Size Bytes */
             size_bytes: number | null;
             /** Duration S */
@@ -1773,6 +2375,8 @@ export interface components {
             disk_usage_bytes: number;
             /** Permission Note */
             permission_note: string;
+            /** @description The video's own watermark, used when watermark_mode is custom. */
+            custom_watermark: components["schemas"]["WatermarkOut"];
             /** File Path */
             file_path: string | null;
             /** Fps */
@@ -1850,6 +2454,20 @@ export interface components {
          */
         SourceOrigin: "upload" | "url" | "inbox";
         /**
+         * SourcePatch
+         * @description Change the campaign or watermark of a video (FR-CMP-04, FR-CMP-06). Fields left out are
+         *     unchanged; `campaign_id` of null removes the campaign. Existing clips are not re-rendered.
+         */
+        SourcePatch: {
+            /** Campaign Id */
+            campaign_id?: string | null;
+            /** Watermark Mode */
+            watermark_mode?: ("campaign" | "custom" | "none") | null;
+            watermark_settings?: components["schemas"]["WatermarkSettingsIn"] | null;
+            /** Permission Note */
+            permission_note?: string | null;
+        };
+        /**
          * SourceStatus
          * @enum {string}
          */
@@ -1869,6 +2487,15 @@ export interface components {
             status: components["schemas"]["SourceStatus"];
             permission_type: components["schemas"]["PermissionType"];
             language: components["schemas"]["SourceLanguage"];
+            /** Campaign Id */
+            campaign_id: string | null;
+            /** Campaign Name */
+            campaign_name: string | null;
+            /**
+             * Watermark Mode
+             * @enum {string}
+             */
+            watermark_mode: "campaign" | "custom" | "none";
             /** Size Bytes */
             size_bytes: number | null;
             /** Duration S */
@@ -1981,9 +2608,21 @@ export interface components {
             permission_type: components["schemas"]["PermissionType"];
             /**
              * Permission Note
-             * @description Short note proving authorization, e.g. a campaign name or link (FR-SRC-03).
+             * @description Short note proving authorization, e.g. a campaign name or link (FR-SRC-03). Required, except that a video with a campaign defaults to the campaign name.
              */
-            permission_note: string;
+            permission_note?: string | null;
+            /**
+             * Campaign Id
+             * @description Link the video to a campaign.
+             */
+            campaign_id?: string | null;
+            /**
+             * Watermark Mode
+             * @description campaign (default), custom (upload an image next) or none.
+             */
+            watermark_mode?: ("campaign" | "custom" | "none") | null;
+            /** @description Settings for a custom watermark. */
+            watermark_settings?: components["schemas"]["WatermarkSettingsIn"] | null;
             /** @description Spoken language, en or ar. Omitted: the default_language setting (FR-TRN-06). */
             language?: components["schemas"]["SourceLanguage"] | null;
             /** Filename */
@@ -2011,9 +2650,21 @@ export interface components {
             permission_type: components["schemas"]["PermissionType"];
             /**
              * Permission Note
-             * @description Short note proving authorization, e.g. a campaign name or link (FR-SRC-03).
+             * @description Short note proving authorization, e.g. a campaign name or link (FR-SRC-03). Required, except that a video with a campaign defaults to the campaign name.
              */
-            permission_note: string;
+            permission_note?: string | null;
+            /**
+             * Campaign Id
+             * @description Link the video to a campaign.
+             */
+            campaign_id?: string | null;
+            /**
+             * Watermark Mode
+             * @description campaign (default), custom (upload an image next) or none.
+             */
+            watermark_mode?: ("campaign" | "custom" | "none") | null;
+            /** @description Settings for a custom watermark. */
+            watermark_settings?: components["schemas"]["WatermarkSettingsIn"] | null;
             /** @description Spoken language, en or ar. Omitted: the default_language setting (FR-TRN-06). */
             language?: components["schemas"]["SourceLanguage"] | null;
             /** Url */
@@ -2042,6 +2693,83 @@ export interface components {
             used_bytes: number;
             /** Free Bytes */
             free_bytes: number;
+        };
+        /** WatermarkOut */
+        WatermarkOut: {
+            /** Present */
+            present: boolean;
+            /** Filename */
+            filename: string | null;
+            /**
+             * Url
+             * @description Image download, set when a watermark is uploaded.
+             */
+            url: string | null;
+            settings: components["schemas"]["WatermarkSettingsOut"];
+        };
+        /**
+         * WatermarkSettingsIn
+         * @description Position and look of the watermark (FR-CMP-05). Fields left out keep their value.
+         */
+        WatermarkSettingsIn: {
+            /** Position */
+            position?: ("top_left" | "top_center" | "top_right" | "bottom_left" | "bottom_center" | "bottom_right") | null;
+            /** Width Pct */
+            width_pct?: number | null;
+            /** Opacity */
+            opacity?: number | null;
+            /** Margin Px */
+            margin_px?: number | null;
+        };
+        /** WatermarkSettingsOut */
+        WatermarkSettingsOut: {
+            /**
+             * Position
+             * @default bottom_right
+             * @enum {string}
+             */
+            position: "top_left" | "top_center" | "top_right" | "bottom_left" | "bottom_center" | "bottom_right";
+            /**
+             * Width Pct
+             * @default 20
+             */
+            width_pct: number;
+            /**
+             * Opacity
+             * @default 0.85
+             */
+            opacity: number;
+            /**
+             * Margin Px
+             * @default 40
+             */
+            margin_px: number;
+        };
+        /**
+         * WatermarkSnapshot
+         * @description The watermark a clip version was rendered with (FR-CMP-07).
+         */
+        WatermarkSnapshot: {
+            /** Path */
+            path: string;
+            /** Filename */
+            filename?: string | null;
+            /**
+             * Origin
+             * @enum {string}
+             */
+            origin: "campaign" | "source";
+            /**
+             * Position
+             * @enum {string}
+             */
+            position: "top_left" | "top_center" | "top_right" | "bottom_left" | "bottom_center" | "bottom_right";
+            /** Width Pct */
+            width_pct: number;
+            /** Opacity */
+            opacity: number;
+            /** Margin Px */
+            margin_px: number;
         };
     };
     responses: never;
@@ -2454,6 +3182,186 @@ export interface operations {
             };
         };
     };
+    update_source: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                source_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SourcePatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SourceDetail"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDetail"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDetail"];
+                };
+            };
+        };
+    };
+    upload_source_watermark: {
+        parameters: {
+            query: {
+                /** @description Original name. */
+                filename: string;
+            };
+            header?: never;
+            path: {
+                source_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/octet-stream": string;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SourceDetail"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDetail"];
+                };
+            };
+            /** @description Request Entity Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDetail"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDetail"];
+                };
+            };
+        };
+    };
+    delete_source_watermark: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                source_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SourceDetail"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_source_watermark_image: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                source_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/*": unknown;
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     retry_stage: {
         parameters: {
             query?: never;
@@ -2553,6 +3461,620 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorDetail"];
+                };
+            };
+        };
+    };
+    list_campaigns: {
+        parameters: {
+            query?: {
+                /** @description Only this status. */
+                status?: ("active" | "ended") | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CampaignList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_campaign: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CampaignCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CampaignOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDetail"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDetail"];
+                };
+            };
+        };
+    };
+    get_campaign: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaign_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CampaignOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_campaign: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaign_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDetail"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_campaign: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaign_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CampaignPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CampaignOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDetail"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDetail"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDetail"];
+                };
+            };
+        };
+    };
+    upload_campaign_file: {
+        parameters: {
+            query: {
+                /** @description Original name. */
+                filename: string;
+            };
+            header?: never;
+            path: {
+                campaign_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/octet-stream": string;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CampaignFileOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDetail"];
+                };
+            };
+            /** @description Request Entity Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDetail"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDetail"];
+                };
+            };
+        };
+    };
+    download_campaign_file: {
+        parameters: {
+            query?: {
+                /** @description Show in the browser instead of saving. */
+                inline?: boolean;
+            };
+            header?: never;
+            path: {
+                campaign_id: string;
+                file_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": unknown;
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_campaign_file: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaign_id: string;
+                file_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    upload_campaign_watermark: {
+        parameters: {
+            query: {
+                /** @description Original name. */
+                filename: string;
+            };
+            header?: never;
+            path: {
+                campaign_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/octet-stream": string;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CampaignOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDetail"];
+                };
+            };
+            /** @description Request Entity Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDetail"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDetail"];
+                };
+            };
+        };
+    };
+    delete_campaign_watermark: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaign_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CampaignOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_campaign_watermark: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaign_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WatermarkSettingsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CampaignOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDetail"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDetail"];
+                };
+            };
+        };
+    };
+    get_campaign_watermark_image: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaign_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/*": unknown;
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    request_checklist_draft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaign_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChecklistDraftStart"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDetail"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDetail"];
+                };
+            };
+        };
+    };
+    get_checklist_draft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaign_id: string;
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChecklistDraftOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -2795,6 +4317,8 @@ export interface operations {
         parameters: {
             query?: {
                 source_id?: string | null;
+                /** @description Only clips of videos in this campaign. */
+                campaign_id?: string | null;
                 /** @description Repeat to allow several. */
                 status?: ("to_review" | "kept" | "rejected" | "posted")[] | null;
                 /** @description Render state of the current version. */
@@ -2950,6 +4474,108 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDetail"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KeepBlocked"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDetail"];
+                };
+            };
+        };
+    };
+    set_manual_checks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                version_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ManualChecksIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClipVersionOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDetail"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDetail"];
+                };
+            };
+        };
+    };
+    recheck_version: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                version_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClipVersionOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDetail"];
+                };
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -3405,6 +5031,8 @@ export interface operations {
         parameters: {
             query?: {
                 source_id?: string | null;
+                /** @description Only videos in this campaign. */
+                campaign_id?: string | null;
                 /** @description Only clips with this status. */
                 status?: ("to_review" | "kept" | "rejected" | "posted") | null;
                 limit?: number;

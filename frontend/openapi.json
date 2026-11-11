@@ -470,6 +470,68 @@
           }
         }
       },
+      "patch": {
+        "tags": [
+          "sources"
+        ],
+        "summary": "Update Source",
+        "description": "Change the campaign, watermark mode or watermark settings of a video. Clips that are\nalready rendered keep the watermark they were rendered with; the next re-cut uses the new one\n(FR-CMP-07).",
+        "operationId": "update_source",
+        "parameters": [
+          {
+            "name": "source_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Source Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SourcePatch"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SourceDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        }
+      },
       "delete": {
         "tags": [
           "sources"
@@ -491,6 +553,194 @@
         "responses": {
           "204": {
             "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sources/{source_id}/watermark": {
+      "put": {
+        "tags": [
+          "sources"
+        ],
+        "summary": "Upload Source Watermark",
+        "description": "The video's own watermark image is the raw request body (PNG, WEBP or JPG, up to 5 MB).\nAlso sets the watermark mode to custom.",
+        "operationId": "upload_source_watermark",
+        "parameters": [
+          {
+            "name": "source_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Source Id"
+            }
+          },
+          {
+            "name": "filename",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 500,
+              "description": "Original name.",
+              "title": "Filename"
+            },
+            "description": "Original name."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SourceDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "sources"
+        ],
+        "summary": "Delete Source Watermark",
+        "operationId": "delete_source_watermark",
+        "parameters": [
+          {
+            "name": "source_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Source Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SourceDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sources/{source_id}/watermark/image": {
+      "get": {
+        "tags": [
+          "sources"
+        ],
+        "summary": "Get Source Watermark Image",
+        "operationId": "get_source_watermark_image",
+        "parameters": [
+          {
+            "name": "source_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Source Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "image/*": {}
+            }
           },
           "404": {
             "content": {
@@ -656,6 +906,870 @@
               }
             },
             "description": "Unprocessable Entity"
+          }
+        }
+      }
+    },
+    "/api/campaigns": {
+      "get": {
+        "tags": [
+          "campaigns"
+        ],
+        "summary": "List Campaigns",
+        "operationId": "list_campaigns",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "active",
+                    "ended"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only this status.",
+              "title": "Status"
+            },
+            "description": "Only this status."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampaignList"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "campaigns"
+        ],
+        "summary": "Create Campaign",
+        "operationId": "create_campaign",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CampaignCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampaignOut"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        }
+      }
+    },
+    "/api/campaigns/{campaign_id}": {
+      "get": {
+        "tags": [
+          "campaigns"
+        ],
+        "summary": "Get Campaign",
+        "operationId": "get_campaign",
+        "parameters": [
+          {
+            "name": "campaign_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Campaign Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampaignOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "campaigns"
+        ],
+        "summary": "Update Campaign",
+        "description": "Edit the campaign, its rules text or its checklist (the checklist is replaced whole).",
+        "operationId": "update_campaign",
+        "parameters": [
+          {
+            "name": "campaign_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Campaign Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CampaignPatch"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampaignOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "campaigns"
+        ],
+        "summary": "Delete Campaign",
+        "description": "Refused (409) while videos are linked: set the campaign to ended instead.",
+        "operationId": "delete_campaign",
+        "parameters": [
+          {
+            "name": "campaign_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Campaign Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/campaigns/{campaign_id}/files": {
+      "post": {
+        "tags": [
+          "campaigns"
+        ],
+        "summary": "Upload Campaign File",
+        "description": "The file is the raw request body (PDF, TXT, MD, PNG, JPG or WEBP, up to 20 MB).",
+        "operationId": "upload_campaign_file",
+        "parameters": [
+          {
+            "name": "campaign_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Campaign Id"
+            }
+          },
+          {
+            "name": "filename",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 500,
+              "description": "Original name.",
+              "title": "Filename"
+            },
+            "description": "Original name."
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampaignFileOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/campaigns/{campaign_id}/files/{file_id}/download": {
+      "get": {
+        "tags": [
+          "campaigns"
+        ],
+        "summary": "Download Campaign File",
+        "operationId": "download_campaign_file",
+        "parameters": [
+          {
+            "name": "campaign_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Campaign Id"
+            }
+          },
+          {
+            "name": "file_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "File Id"
+            }
+          },
+          {
+            "name": "inline",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Show in the browser instead of saving.",
+              "default": false,
+              "title": "Inline"
+            },
+            "description": "Show in the browser instead of saving."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/octet-stream": {}
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/campaigns/{campaign_id}/files/{file_id}": {
+      "delete": {
+        "tags": [
+          "campaigns"
+        ],
+        "summary": "Delete Campaign File",
+        "operationId": "delete_campaign_file",
+        "parameters": [
+          {
+            "name": "campaign_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Campaign Id"
+            }
+          },
+          {
+            "name": "file_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "File Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/campaigns/{campaign_id}/watermark": {
+      "put": {
+        "tags": [
+          "campaigns"
+        ],
+        "summary": "Upload Campaign Watermark",
+        "description": "The image is the raw request body (PNG or WEBP with transparency, or JPG; up to 5 MB).\nIt replaces any earlier watermark. Existing clips are not re-rendered (FR-CMP-07).",
+        "operationId": "upload_campaign_watermark",
+        "parameters": [
+          {
+            "name": "campaign_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Campaign Id"
+            }
+          },
+          {
+            "name": "filename",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 500,
+              "description": "Original name.",
+              "title": "Filename"
+            },
+            "description": "Original name."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampaignOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "campaigns"
+        ],
+        "summary": "Update Campaign Watermark",
+        "operationId": "update_campaign_watermark",
+        "parameters": [
+          {
+            "name": "campaign_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Campaign Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WatermarkSettingsIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampaignOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "campaigns"
+        ],
+        "summary": "Delete Campaign Watermark",
+        "operationId": "delete_campaign_watermark",
+        "parameters": [
+          {
+            "name": "campaign_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Campaign Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampaignOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/campaigns/{campaign_id}/watermark/image": {
+      "get": {
+        "tags": [
+          "campaigns"
+        ],
+        "summary": "Get Campaign Watermark Image",
+        "operationId": "get_campaign_watermark_image",
+        "parameters": [
+          {
+            "name": "campaign_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Campaign Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "image/*": {}
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/campaigns/{campaign_id}/checklist-draft": {
+      "post": {
+        "tags": [
+          "campaigns"
+        ],
+        "summary": "Request Checklist Draft",
+        "description": "Ask the local model to draft the checklist from the rules text and the TXT or MD files.\nPoll the job; nothing is saved until the owner saves the checklist with a PATCH.",
+        "operationId": "request_checklist_draft",
+        "parameters": [
+          {
+            "name": "campaign_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Campaign Id"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChecklistDraftStart"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        }
+      }
+    },
+    "/api/campaigns/{campaign_id}/checklist-draft/{job_id}": {
+      "get": {
+        "tags": [
+          "campaigns"
+        ],
+        "summary": "Get Checklist Draft",
+        "operationId": "get_checklist_draft",
+        "parameters": [
+          {
+            "name": "campaign_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Campaign Id"
+            }
+          },
+          {
+            "name": "job_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Job Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChecklistDraftOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
           }
         }
       }
@@ -1002,6 +2116,25 @@
             }
           },
           {
+            "name": "campaign_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only clips of videos in this campaign.",
+              "title": "Campaign Id"
+            },
+            "description": "Only clips of videos in this campaign."
+          },
+          {
             "name": "status",
             "in": "query",
             "required": false,
@@ -1249,7 +2382,7 @@
           "review"
         ],
         "summary": "Update Clip",
-        "description": "Keep, reject or reset a clip, set notes, title or the reject reason. Keeping copies the\nMP4 to the output folder; rejecting or resetting removes it. `output_error` says if that\ncopy failed.",
+        "description": "Keep, reject or reset a clip, set notes, title or the reject reason. Keeping copies the\nMP4 to the output folder; rejecting or resetting removes it. `output_error` says if that\ncopy failed.\n\nFor a video in a campaign, `status: \"kept\"` is refused with 409 (`code:\n\"campaign_rules_failed\"`, `failed_rules`) while a campaign check fails. Send the same\nrequest again with `override_reason` set to a non-empty text to keep it anyway (FR-CMP-10).",
         "operationId": "update_clip",
         "parameters": [
           {
@@ -1303,6 +2436,16 @@
               }
             },
             "description": "Unprocessable Entity"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KeepBlocked"
+                }
+              }
+            },
+            "description": "Conflict"
           }
         }
       },
@@ -1354,6 +2497,134 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/api/clip-versions/{version_id}/manual-checks": {
+      "put": {
+        "tags": [
+          "review"
+        ],
+        "summary": "Set Manual Checks",
+        "description": "Tick or untick manual checks of a clip version; the version is checked again.",
+        "operationId": "set_manual_checks",
+        "parameters": [
+          {
+            "name": "version_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Version Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ManualChecksIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClipVersionOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        }
+      }
+    },
+    "/api/clip-versions/{version_id}/rule-checks": {
+      "post": {
+        "tags": [
+          "review"
+        ],
+        "summary": "Recheck Version",
+        "description": "Check a rendered version again against the campaign's current checklist.",
+        "operationId": "recheck_version",
+        "parameters": [
+          {
+            "name": "version_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Version Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClipVersionOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            },
+            "description": "Conflict"
           }
         }
       }
@@ -2010,6 +3281,25 @@
               ],
               "title": "Source Id"
             }
+          },
+          {
+            "name": "campaign_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only videos in this campaign.",
+              "title": "Campaign Id"
+            },
+            "description": "Only videos in this campaign."
           },
           {
             "name": "status",
@@ -2708,6 +3998,450 @@
   },
   "components": {
     "schemas": {
+      "CampaignCreate": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "link": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Link"
+          },
+          "deadline": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deadline"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "ended"
+            ],
+            "title": "Status",
+            "default": "active"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 20000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "rules_text": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rules Text"
+          },
+          "checklist": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Checklist"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "CampaignCreate"
+      },
+      "CampaignFileOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "campaign_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Campaign Id"
+          },
+          "filename": {
+            "type": "string",
+            "title": "Filename"
+          },
+          "content_type": {
+            "type": "string",
+            "title": "Content Type"
+          },
+          "size_bytes": {
+            "type": "integer",
+            "title": "Size Bytes"
+          },
+          "has_text": {
+            "type": "boolean",
+            "title": "Has Text",
+            "description": "Text was read from the file (TXT and MD only)."
+          },
+          "text_chars": {
+            "type": "integer",
+            "title": "Text Chars"
+          },
+          "download_url": {
+            "type": "string",
+            "title": "Download Url"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "campaign_id",
+          "filename",
+          "content_type",
+          "size_bytes",
+          "has_text",
+          "text_chars",
+          "download_url",
+          "created_at"
+        ],
+        "title": "CampaignFileOut"
+      },
+      "CampaignList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/CampaignSummary"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "title": "CampaignList"
+      },
+      "CampaignOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "link": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Link"
+          },
+          "deadline": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deadline"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "ended"
+            ],
+            "title": "Status"
+          },
+          "source_count": {
+            "type": "integer",
+            "title": "Source Count"
+          },
+          "file_count": {
+            "type": "integer",
+            "title": "File Count"
+          },
+          "has_watermark": {
+            "type": "boolean",
+            "title": "Has Watermark"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "rules_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rules Text"
+          },
+          "checklist": {
+            "$ref": "#/components/schemas/Checklist"
+          },
+          "watermark": {
+            "$ref": "#/components/schemas/WatermarkOut"
+          },
+          "files": {
+            "items": {
+              "$ref": "#/components/schemas/CampaignFileOut"
+            },
+            "type": "array",
+            "title": "Files"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "link",
+          "deadline",
+          "status",
+          "source_count",
+          "file_count",
+          "has_watermark",
+          "created_at",
+          "notes",
+          "rules_text",
+          "checklist",
+          "watermark",
+          "files",
+          "updated_at"
+        ],
+        "title": "CampaignOut"
+      },
+      "CampaignPatch": {
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "link": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Link"
+          },
+          "deadline": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deadline"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "active",
+                  "ended"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 20000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "rules_text": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rules Text"
+          },
+          "checklist": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Checklist"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "CampaignPatch",
+        "description": "Fields left out are unchanged; `link`, `deadline`, `notes` and `rules_text` of null clear\nthem. The checklist is replaced as a whole."
+      },
+      "CampaignSummary": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "link": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Link"
+          },
+          "deadline": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deadline"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "ended"
+            ],
+            "title": "Status"
+          },
+          "source_count": {
+            "type": "integer",
+            "title": "Source Count"
+          },
+          "file_count": {
+            "type": "integer",
+            "title": "File Count"
+          },
+          "has_watermark": {
+            "type": "boolean",
+            "title": "Has Watermark"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "link",
+          "deadline",
+          "status",
+          "source_count",
+          "file_count",
+          "has_watermark",
+          "created_at"
+        ],
+        "title": "CampaignSummary"
+      },
       "CandidateOut": {
         "properties": {
           "id": {
@@ -2964,6 +4698,146 @@
         ],
         "title": "CheckResult"
       },
+      "Checklist": {
+        "properties": {
+          "min_s": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 3600.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min S",
+            "description": "Shortest clip, seconds."
+          },
+          "max_s": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 3600.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max S",
+            "description": "Longest clip, seconds."
+          },
+          "watermark_required": {
+            "type": "boolean",
+            "title": "Watermark Required",
+            "default": false
+          },
+          "captions_required": {
+            "type": "boolean",
+            "title": "Captions Required",
+            "default": false
+          },
+          "banned_phrases": {
+            "items": {
+              "type": "string",
+              "maxLength": 100,
+              "minLength": 1
+            },
+            "type": "array",
+            "maxItems": 200,
+            "title": "Banned Phrases"
+          },
+          "manual_checks": {
+            "items": {
+              "$ref": "#/components/schemas/ManualCheckItem"
+            },
+            "type": "array",
+            "maxItems": 50,
+            "title": "Manual Checks"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "CampaignChecklist",
+        "description": "What a clip of the campaign is checked against (FR-CMP-03). Every field is optional."
+      },
+      "ChecklistDraftOut": {
+        "properties": {
+          "job_id": {
+            "type": "string",
+            "title": "Job Id"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "queued",
+              "running",
+              "done",
+              "failed"
+            ],
+            "title": "Status"
+          },
+          "draft": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Checklist"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          }
+        },
+        "type": "object",
+        "required": [
+          "job_id",
+          "status"
+        ],
+        "title": "ChecklistDraftOut",
+        "description": "Progress of a Gemma draft. The draft is never saved: send it back with a campaign PATCH\nonce the owner confirms it (FR-CMP-03)."
+      },
+      "ChecklistDraftStart": {
+        "properties": {
+          "job_id": {
+            "type": "string",
+            "title": "Job Id"
+          },
+          "status": {
+            "type": "string",
+            "const": "queued",
+            "title": "Status",
+            "default": "queued"
+          }
+        },
+        "type": "object",
+        "required": [
+          "job_id"
+        ],
+        "title": "ChecklistDraftStart"
+      },
       "CleanupRequest": {
         "properties": {
           "include_old_versions": {
@@ -3201,6 +5075,30 @@
                 "type": "null"
               }
             ]
+          },
+          "campaign_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Campaign Id",
+            "description": "Campaign of the clip's video."
+          },
+          "campaign_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Campaign Name"
           },
           "versions": {
             "items": {
@@ -3497,6 +5395,19 @@
               }
             ],
             "title": "Title"
+          },
+          "override_reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Override Reason",
+            "description": "Keep a clip although a campaign check fails: why the owner accepts it (FR-CMP-10). Required then, ignored otherwise."
           }
         },
         "additionalProperties": false,
@@ -3712,6 +5623,48 @@
               }
             ],
             "title": "Thumbnail Url"
+          },
+          "watermark": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WatermarkSnapshot"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The watermark this render carries, or null (FR-CMP-07)."
+          },
+          "rule_results": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RuleChecksOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Campaign checks of this render; null without a campaign."
+          },
+          "manual_checks": {
+            "additionalProperties": {
+              "type": "boolean"
+            },
+            "type": "object",
+            "title": "Manual Checks",
+            "description": "Ticked manual checks by check id (FR-CMP-09)."
+          },
+          "rules_override_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rules Override Reason",
+            "description": "Why the clip was kept although a check failed (FR-CMP-10)."
           }
         },
         "type": "object",
@@ -4192,6 +6145,40 @@
         ],
         "title": "JobStatus"
       },
+      "KeepBlocked": {
+        "properties": {
+          "detail": {
+            "type": "string",
+            "title": "Detail"
+          },
+          "code": {
+            "type": "string",
+            "const": "campaign_rules_failed",
+            "title": "Code"
+          },
+          "failed_rules": {
+            "items": {
+              "$ref": "#/components/schemas/RuleResultOut"
+            },
+            "type": "array",
+            "title": "Failed Rules"
+          },
+          "can_override": {
+            "type": "boolean",
+            "title": "Can Override",
+            "description": "Send override_reason with status=kept to keep anyway."
+          }
+        },
+        "type": "object",
+        "required": [
+          "detail",
+          "code",
+          "failed_rules",
+          "can_override"
+        ],
+        "title": "KeepBlocked",
+        "description": "409 body when Keep is refused because campaign checks fail (FR-CMP-10)."
+      },
       "LanguageUpdate": {
         "properties": {
           "language": {
@@ -4382,6 +6369,30 @@
             },
             "type": "array",
             "title": "Post Links"
+          },
+          "rules_passed": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rules Passed",
+            "description": "Campaign checks of the current version; null if none ran."
+          },
+          "rules_override_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rules Override Reason",
+            "description": "Why the clip was kept although a check failed (FR-CMP-10)."
           }
         },
         "type": "object",
@@ -4477,6 +6488,29 @@
             "type": "object",
             "title": "Status Counts"
           },
+          "campaign_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Campaign Id"
+          },
+          "campaign_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Campaign Name"
+          },
           "clips": {
             "items": {
               "$ref": "#/components/schemas/LogClip"
@@ -4497,6 +6531,50 @@
           "clips"
         ],
         "title": "LogSource"
+      },
+      "ManualCheckItem": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 40,
+            "minLength": 1,
+            "title": "Id",
+            "description": "Stable key (lower-case letters, digits, - and _)."
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Label"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "label"
+        ],
+        "title": "ManualCheckItem"
+      },
+      "ManualChecksIn": {
+        "properties": {
+          "checks": {
+            "additionalProperties": {
+              "type": "boolean"
+            },
+            "type": "object",
+            "maxProperties": 50,
+            "minProperties": 1,
+            "title": "Checks"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "checks"
+        ],
+        "title": "ManualChecksIn",
+        "description": "Tick (true) or untick (false) manual checks of one clip version, by check id."
       },
       "ManualClipRequest": {
         "properties": {
@@ -5047,6 +7125,30 @@
             "type": "string",
             "title": "Source Name"
           },
+          "campaign_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Campaign Id",
+            "description": "Campaign of the video."
+          },
+          "campaign_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Campaign Name"
+          },
           "hook": {
             "anyOf": [
               {
@@ -5319,6 +7421,63 @@
         ],
         "title": "RenderWarning"
       },
+      "RuleChecksOut": {
+        "properties": {
+          "passed": {
+            "type": "boolean",
+            "title": "Passed"
+          },
+          "evaluated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Evaluated At"
+          },
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/RuleResultOut"
+            },
+            "type": "array",
+            "title": "Results"
+          }
+        },
+        "type": "object",
+        "required": [
+          "passed",
+          "evaluated_at",
+          "results"
+        ],
+        "title": "RuleChecksOut",
+        "description": "The checks of one clip version (FR-CMP-09). `passed` is true when no rule fails."
+      },
+      "RuleResultOut": {
+        "properties": {
+          "rule": {
+            "type": "string",
+            "title": "Rule",
+            "description": "\"length\", \"watermark\", \"captions\", \"banned_phrases\" or \"manual:<id>\"."
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "ok": {
+            "type": "boolean",
+            "title": "Ok"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "rule",
+          "label",
+          "ok",
+          "reason"
+        ],
+        "title": "RuleResultOut"
+      },
       "SettingItem": {
         "properties": {
           "key": {
@@ -5509,6 +7668,38 @@
           "language": {
             "$ref": "#/components/schemas/SourceLanguage"
           },
+          "campaign_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Campaign Id"
+          },
+          "campaign_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Campaign Name"
+          },
+          "watermark_mode": {
+            "type": "string",
+            "enum": [
+              "campaign",
+              "custom",
+              "none"
+            ],
+            "title": "Watermark Mode"
+          },
           "size_bytes": {
             "anyOf": [
               {
@@ -5610,6 +7801,10 @@
             "type": "string",
             "title": "Permission Note"
           },
+          "custom_watermark": {
+            "$ref": "#/components/schemas/WatermarkOut",
+            "description": "The video's own watermark, used when watermark_mode is custom."
+          },
           "file_path": {
             "anyOf": [
               {
@@ -5676,6 +7871,9 @@
           "status",
           "permission_type",
           "language",
+          "campaign_id",
+          "campaign_name",
+          "watermark_mode",
           "size_bytes",
           "duration_s",
           "width",
@@ -5687,6 +7885,7 @@
           "error",
           "disk_usage_bytes",
           "permission_note",
+          "custom_watermark",
           "file_path",
           "fps",
           "video_codec",
@@ -5789,6 +7988,65 @@
         ],
         "title": "SourceOrigin"
       },
+      "SourcePatch": {
+        "properties": {
+          "campaign_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Campaign Id"
+          },
+          "watermark_mode": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "campaign",
+                  "custom",
+                  "none"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Watermark Mode"
+          },
+          "watermark_settings": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WatermarkSettingsIn"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "permission_note": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Permission Note"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "SourcePatch",
+        "description": "Change the campaign or watermark of a video (FR-CMP-04, FR-CMP-06). Fields left out are\nunchanged; `campaign_id` of null removes the campaign. Existing clips are not re-rendered."
+      },
       "SourceStatus": {
         "type": "string",
         "enum": [
@@ -5840,6 +8098,38 @@
           },
           "language": {
             "$ref": "#/components/schemas/SourceLanguage"
+          },
+          "campaign_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Campaign Id"
+          },
+          "campaign_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Campaign Name"
+          },
+          "watermark_mode": {
+            "type": "string",
+            "enum": [
+              "campaign",
+              "custom",
+              "none"
+            ],
+            "title": "Watermark Mode"
           },
           "size_bytes": {
             "anyOf": [
@@ -5948,6 +8238,9 @@
           "status",
           "permission_type",
           "language",
+          "campaign_id",
+          "campaign_name",
+          "watermark_mode",
           "size_bytes",
           "duration_s",
           "width",
@@ -6238,11 +8531,59 @@
             "$ref": "#/components/schemas/PermissionType"
           },
           "permission_note": {
-            "type": "string",
-            "maxLength": 500,
-            "minLength": 1,
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Permission Note",
-            "description": "Short note proving authorization, e.g. a campaign name or link (FR-SRC-03)."
+            "description": "Short note proving authorization, e.g. a campaign name or link (FR-SRC-03). Required, except that a video with a campaign defaults to the campaign name."
+          },
+          "campaign_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Campaign Id",
+            "description": "Link the video to a campaign."
+          },
+          "watermark_mode": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "campaign",
+                  "custom",
+                  "none"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Watermark Mode",
+            "description": "campaign (default), custom (upload an image next) or none."
+          },
+          "watermark_settings": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WatermarkSettingsIn"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Settings for a custom watermark."
           },
           "language": {
             "anyOf": [
@@ -6270,7 +8611,6 @@
         "type": "object",
         "required": [
           "permission_type",
-          "permission_note",
           "filename",
           "size_bytes"
         ],
@@ -6315,11 +8655,59 @@
             "$ref": "#/components/schemas/PermissionType"
           },
           "permission_note": {
-            "type": "string",
-            "maxLength": 500,
-            "minLength": 1,
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Permission Note",
-            "description": "Short note proving authorization, e.g. a campaign name or link (FR-SRC-03)."
+            "description": "Short note proving authorization, e.g. a campaign name or link (FR-SRC-03). Required, except that a video with a campaign defaults to the campaign name."
+          },
+          "campaign_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Campaign Id",
+            "description": "Link the video to a campaign."
+          },
+          "watermark_mode": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "campaign",
+                  "custom",
+                  "none"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Watermark Mode",
+            "description": "campaign (default), custom (upload an image next) or none."
+          },
+          "watermark_settings": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WatermarkSettingsIn"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Settings for a custom watermark."
           },
           "language": {
             "anyOf": [
@@ -6342,7 +8730,6 @@
         "type": "object",
         "required": [
           "permission_type",
-          "permission_note",
           "url"
         ],
         "title": "UrlSourceCreate"
@@ -6414,6 +8801,210 @@
           "free_bytes"
         ],
         "title": "VolumeInfo"
+      },
+      "WatermarkOut": {
+        "properties": {
+          "present": {
+            "type": "boolean",
+            "title": "Present"
+          },
+          "filename": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Filename"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url",
+            "description": "Image download, set when a watermark is uploaded."
+          },
+          "settings": {
+            "$ref": "#/components/schemas/WatermarkSettingsOut"
+          }
+        },
+        "type": "object",
+        "required": [
+          "present",
+          "filename",
+          "url",
+          "settings"
+        ],
+        "title": "WatermarkOut"
+      },
+      "WatermarkSettingsIn": {
+        "properties": {
+          "position": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "top_left",
+                  "top_center",
+                  "top_right",
+                  "bottom_left",
+                  "bottom_center",
+                  "bottom_right"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Position"
+          },
+          "width_pct": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 100.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Width Pct"
+          },
+          "opacity": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1.0,
+                "minimum": 0.05
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Opacity"
+          },
+          "margin_px": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 500.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Margin Px"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "WatermarkSettingsIn",
+        "description": "Position and look of the watermark (FR-CMP-05). Fields left out keep their value."
+      },
+      "WatermarkSettingsOut": {
+        "properties": {
+          "position": {
+            "type": "string",
+            "enum": [
+              "top_left",
+              "top_center",
+              "top_right",
+              "bottom_left",
+              "bottom_center",
+              "bottom_right"
+            ],
+            "title": "Position",
+            "default": "bottom_right"
+          },
+          "width_pct": {
+            "type": "number",
+            "title": "Width Pct",
+            "default": 20.0
+          },
+          "opacity": {
+            "type": "number",
+            "title": "Opacity",
+            "default": 0.85
+          },
+          "margin_px": {
+            "type": "integer",
+            "title": "Margin Px",
+            "default": 40
+          }
+        },
+        "type": "object",
+        "title": "WatermarkSettingsOut"
+      },
+      "WatermarkSnapshot": {
+        "properties": {
+          "path": {
+            "type": "string",
+            "title": "Path"
+          },
+          "filename": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Filename"
+          },
+          "origin": {
+            "type": "string",
+            "enum": [
+              "campaign",
+              "source"
+            ],
+            "title": "Origin"
+          },
+          "position": {
+            "type": "string",
+            "enum": [
+              "top_left",
+              "top_center",
+              "top_right",
+              "bottom_left",
+              "bottom_center",
+              "bottom_right"
+            ],
+            "title": "Position"
+          },
+          "width_pct": {
+            "type": "number",
+            "title": "Width Pct"
+          },
+          "opacity": {
+            "type": "number",
+            "title": "Opacity"
+          },
+          "margin_px": {
+            "type": "integer",
+            "title": "Margin Px"
+          }
+        },
+        "type": "object",
+        "required": [
+          "path",
+          "origin",
+          "position",
+          "width_pct",
+          "opacity",
+          "margin_px"
+        ],
+        "title": "WatermarkSnapshot",
+        "description": "The watermark a clip version was rendered with (FR-CMP-07)."
       }
     }
   }
