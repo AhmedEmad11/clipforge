@@ -2770,6 +2770,11 @@ export interface components {
             opacity: number;
             /** Margin Px */
             margin_px: number;
+            /**
+             * Trim
+             * @description [x, y, w, h] of the visible logo in the image when transparent padding was trimmed (FR-CMP-05); null when the whole image was used.
+             */
+            trim?: number[] | null;
         };
     };
     responses: never;

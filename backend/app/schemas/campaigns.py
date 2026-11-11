@@ -176,6 +176,11 @@ class WatermarkSnapshot(BaseModel):
     width_pct: float
     opacity: float
     margin_px: int
+    trim: list[int] | None = Field(
+        default=None,
+        description="[x, y, w, h] of the visible logo in the image when transparent padding "
+        "was trimmed (FR-CMP-05); null when the whole image was used.",
+    )
 
 
 class RuleResultOut(BaseModel):
