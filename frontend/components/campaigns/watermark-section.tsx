@@ -96,7 +96,7 @@ export function WatermarkSection({ campaign }: { campaign: Campaign }) {
             }}
           />
           <p className="text-muted-foreground text-xs">
-            PNG or WEBP with transparency, or JPG, up to 5 MB.
+            PNG or WEBP with transparency, or JPG, up to 5 MB. Transparent borders are trimmed automatically, so the width applies to the visible logo.
             {wm.present && wm.filename ? ` Current: ${wm.filename}.` : " No watermark yet."}
           </p>
         </div>

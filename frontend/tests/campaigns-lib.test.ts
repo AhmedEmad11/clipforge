@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  alphaBBox,
   checklistToForm,
   DEFAULT_WATERMARK,
   formToChecklist,
@@ -78,5 +79,31 @@ describe("checklist form helpers", () => {
     expect(validateChecklistForm({ ...base, checks: [{ id: "check-1", label: " " }] }).checks).toMatch(
       /label/,
     );
+  });
+});
+
+describe("alphaBBox (mirrors alpha_bbox in core/watermark.py)", () => {
+  function rgba(w: number, h: number, rect?: [number, number, number, number], alpha = 255) {
+    const data = new Uint8ClampedArray(w * h * 4);
+    if (rect) {
+      const [rx, ry, rw, rh] = rect;
+      for (let y = ry; y < ry + rh; y++) for (let x = rx; x < rx + rw; x++) data[(y * w + x) * 4 + 3] = alpha;
+    }
+    return { data, width: w, height: h };
+  }
+
+  it("finds the visible logo inside transparent padding", () => {
+    expect(alphaBBox(rgba(50, 30, [5, 20, 20, 7]))).toEqual({ x: 5, y: 20, w: 20, h: 7 });
+    expect(alphaBBox(rgba(10, 10, [3, 4, 1, 1]))).toEqual({ x: 3, y: 4, w: 1, h: 1 });
+  });
+
+  it("returns the full image when it has no padding and null when it is empty", () => {
+    expect(alphaBBox(rgba(10, 8, [0, 0, 10, 8]))).toEqual({ x: 0, y: 0, w: 10, h: 8 });
+    expect(alphaBBox(rgba(10, 10))).toBeNull();
+  });
+
+  it("ignores alpha at or below the threshold", () => {
+    expect(alphaBBox(rgba(10, 10, [0, 0, 10, 10], 8))).toBeNull();
+    expect(alphaBBox(rgba(10, 10, [2, 2, 3, 3], 9))).toEqual({ x: 2, y: 2, w: 3, h: 3 });
   });
 });

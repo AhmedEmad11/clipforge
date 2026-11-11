@@ -94,7 +94,7 @@ export function WatermarkModeFields({
                 onChange={(e) => onFileChange(e.target.files?.[0] ?? null)}
               />
               <p className="text-muted-foreground text-xs">
-                PNG, WEBP or JPG up to 5 MB.
+                PNG, WEBP or JPG up to 5 MB. Transparent borders are trimmed automatically.
                 {existingFilename && !file ? ` Current: ${existingFilename}.` : ""}
                 {!file && !existingFilename ? " Without an image the video renders with no watermark." : ""}
               </p>

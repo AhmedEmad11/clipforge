@@ -60,6 +60,45 @@ export function watermarkPlacement(s: WatermarkSettings): WatermarkPlacement {
   return out;
 }
 
+/** Alpha above this counts as visible; the same threshold as the renderer (core/watermark.py). */
+export const ALPHA_THRESHOLD = 8;
+
+export interface TrimBox {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/**
+ * Bounding box of the visible (alpha > threshold) pixels of RGBA image data, or null when the image
+ * is fully transparent. Mirrors `alpha_bbox` in `core/watermark.py`, so the preview trims the same
+ * transparent padding the renderer does.
+ */
+export function alphaBBox(
+  img: { data: ArrayLike<number>; width: number; height: number },
+  threshold = ALPHA_THRESHOLD,
+): TrimBox | null {
+  const { data, width, height } = img;
+  let minX = width;
+  let minY = height;
+  let maxX = -1;
+  let maxY = -1;
+  for (let y = 0; y < height; y++) {
+    const row = y * width * 4;
+    for (let x = 0; x < width; x++) {
+      if (data[row + x * 4 + 3] > threshold) {
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (y < minY) minY = y;
+        maxY = y;
+      }
+    }
+  }
+  if (maxX < 0) return null;
+  return { x: minX, y: minY, w: maxX - minX + 1, h: maxY - minY + 1 };
+}
+
 // ---- checklist editor state
 
 export interface ChecklistForm {
