@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { ClipFocus } from "@/components/review/clip-focus";
+import { OverrideDialog } from "@/components/review/override-dialog";
 import { QueueFiltersBar } from "@/components/review/filters";
 import { QueueList } from "@/components/review/queue-list";
 import { useReviewShortcuts } from "@/components/review/use-review-shortcuts";
@@ -19,7 +20,9 @@ import {
   fetchClip,
   fetchQueuePage,
   isRenderActive,
+  KeepBlockedError,
   patchClip,
+  type RuleResult,
   recutClip,
   retryVersion,
   zipUrl,
@@ -70,6 +73,13 @@ export function ReviewView({ initialClipId = null, initialSourceId = null }: Rev
   const [recutError, setRecutError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<ClipVersion | null>(null);
   const [reviewed, setReviewed] = useState(0);
+  const [override, setOverride] = useState<{
+    id: string;
+    title: string;
+    prev: ClipStatus;
+    failed: RuleResult[];
+    error: string | null;
+  } | null>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const focusRef = useRef<HTMLDivElement>(null);
 
@@ -150,15 +160,22 @@ export function ReviewView({ initialClipId = null, initialSourceId = null }: Rev
       id,
       status,
       reason,
+      overrideReason,
     }: {
       id: string;
       status: ClipStatus;
       reason?: string;
+      overrideReason?: string;
       title: string;
       prev: ClipStatus;
     }) =>
-      patchClip(id, { status, ...(status === "rejected" ? { reject_reason: reason?.trim() || null } : {}) }),
+      patchClip(id, {
+        status,
+        ...(status === "rejected" ? { reject_reason: reason?.trim() || null } : {}),
+        ...(overrideReason ? { override_reason: overrideReason } : {}),
+      }),
     onSuccess: (data, v) => {
+      setOverride(null);
       queryClient.setQueryData(clipKeys.detail(v.id), data);
       setOutputErrors((m) => {
         const next = { ...m };
@@ -180,7 +197,27 @@ export function ReviewView({ initialClipId = null, initialSourceId = null }: Rev
         );
       }
     },
-    onError: (err, v) => toast.error(describeApiError(`Saving the decision for "${v.title}"`, err)),
+    onError: (err, v) => {
+      if (err instanceof KeepBlockedError) {
+        // Keep is blocked by the campaign checks: go back to this clip and ask for a reason.
+        setSelectedId(v.id);
+        setViewVersionId(null);
+        setOverride((cur) => ({
+          id: v.id,
+          title: v.title,
+          prev: v.prev,
+          failed: err.failedRules,
+          // A second refusal while the dialog is open means the reason did not go through.
+          error: cur && v.overrideReason ? describeApiError("Keeping with an override", err) : null,
+        }));
+        return;
+      }
+      if (override && v.overrideReason) {
+        setOverride({ ...override, error: describeApiError("Keeping with an override", err) });
+        return;
+      }
+      toast.error(describeApiError(`Saving the decision for "${v.title}"`, err));
+    },
   });
 
   const undo = useMutation({
@@ -234,7 +271,23 @@ export function ReviewView({ initialClipId = null, initialSourceId = null }: Rev
     },
     [decideCurrent, go, togglePlay, adjustEnd],
   );
-  useReviewShortcuts(onAction, !confirmDelete);
+  useReviewShortcuts(onAction, !confirmDelete && !override);
+
+  const submitOverride = (reason: string) => {
+    if (!override || decide.isPending) return;
+    const at = items.findIndex((c) => c.id === override.id);
+    const nextId = items[at + 1]?.id ?? items[at - 1]?.id ?? null;
+    decide.mutate(
+      {
+        id: override.id,
+        status: "kept",
+        overrideReason: reason,
+        title: override.title,
+        prev: override.prev,
+      },
+      { onSuccess: () => at >= 0 && select(nextId) },
+    );
+  };
 
   const recut = useMutation({
     mutationFn: (req: RecutRequest) => recutClip(activeId!, req),
@@ -432,6 +485,16 @@ export function ReviewView({ initialClipId = null, initialSourceId = null }: Rev
           {main}
         </div>
       </div>
+
+      <OverrideDialog
+        open={override !== null}
+        clipTitle={override?.title ?? ""}
+        failed={override?.failed ?? []}
+        pending={decide.isPending}
+        error={override?.error ?? null}
+        onCancel={() => setOverride(null)}
+        onSubmit={submitOverride}
+      />
 
       <Dialog
         open={confirmDelete !== null}

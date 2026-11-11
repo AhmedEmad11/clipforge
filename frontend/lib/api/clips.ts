@@ -1,7 +1,7 @@
 import type { components } from "./schema";
 import { api } from "./client";
 import { API_BASE_URL } from "./config";
-import { requestError } from "./errors";
+import { ApiError, requestError } from "./errors";
 
 export type QueueClip = components["schemas"]["QueueClip"];
 export type ClipPage = components["schemas"]["ClipPage"];
@@ -24,6 +24,25 @@ export type Platform = PostLinkIn["platform"];
 export type LogPage = components["schemas"]["LogPage"];
 export type LogSource = components["schemas"]["LogSource"];
 export type LogClip = components["schemas"]["LogClip"];
+export type RuleResult = components["schemas"]["RuleResultOut"];
+export type RuleChecks = components["schemas"]["RuleChecksOut"];
+export type KeepBlocked = components["schemas"]["KeepBlocked"];
+
+/** Keep refused because campaign checks fail; the owner may override with a reason (FR-CMP-10). */
+export class KeepBlockedError extends ApiError {
+  constructor(
+    message: string,
+    readonly failedRules: RuleResult[],
+  ) {
+    super(message, 409);
+    this.name = "KeepBlockedError";
+  }
+}
+
+export function isKeepBlockedBody(body: unknown): body is KeepBlocked {
+  const b = body as Partial<KeepBlocked> | null | undefined;
+  return !!b && b.code === "campaign_rules_failed" && Array.isArray(b.failed_rules);
+}
 
 export const CLIP_STATUSES: ClipStatus[] = ["to_review", "kept", "rejected", "posted"];
 export const STATUS_LABELS: Record<ClipStatus, string> = {
@@ -51,6 +70,7 @@ export type QueueSort = "score" | "rank" | "newest" | "oldest";
 
 export interface QueueFilters {
   sourceId: string | null;
+  campaignId: string | null;
   statuses: ClipStatus[];
   renderStates: RenderStatus[];
   sort: QueueSort;
@@ -58,6 +78,7 @@ export interface QueueFilters {
 
 export const DEFAULT_FILTERS: QueueFilters = {
   sourceId: null,
+  campaignId: null,
   statuses: ["to_review"],
   renderStates: [],
   sort: "score",
@@ -73,7 +94,8 @@ export const clipKeys = {
   hooks: (id: string) => ["clips", "hooks", id] as const,
   bySource: (sourceId: string) => ["clips", "source", sourceId] as const,
   options: () => ["render-options"] as const,
-  log: (sourceId: string | null, status: ClipStatus | null) => ["log", sourceId, status] as const,
+  log: (sourceId: string | null, status: ClipStatus | null, campaignId: string | null = null) =>
+    ["log", sourceId, status, campaignId] as const,
 };
 
 type Result<T> = { data?: T; error?: unknown; response: Response };
@@ -95,6 +117,7 @@ export async function fetchQueuePage(filters: QueueFilters, offset: number): Pro
       params: {
         query: {
           source_id: filters.sourceId,
+          campaign_id: filters.campaignId,
           status: filters.statuses.length ? filters.statuses : undefined,
           render_state: filters.renderStates.length ? filters.renderStates : undefined,
           sort: filters.sort,
@@ -117,8 +140,35 @@ export async function fetchSourceClips(sourceId: string): Promise<ClipOut[]> {
 }
 
 export async function patchClip(id: string, body: components["schemas"]["ClipPatch"]): Promise<ClipDetail> {
-  return unwrap(await api.PATCH("/api/clips/{clip_id}", { params: { path: { clip_id: id } }, body }));
+  const res = await api.PATCH("/api/clips/{clip_id}", { params: { path: { clip_id: id } }, body });
+  if (res.data !== undefined) return res.data;
+  if (res.response.status === 409 && isKeepBlockedBody(res.error)) {
+    throw new KeepBlockedError(res.error.detail, res.error.failed_rules);
+  }
+  throw requestError(res.response.status, res.error);
 }
+
+export async function setManualChecks(
+  versionId: string,
+  checks: Record<string, boolean>,
+): Promise<ClipVersion> {
+  return unwrap(
+    await api.PUT("/api/clip-versions/{version_id}/manual-checks", {
+      params: { path: { version_id: versionId } },
+      body: { checks },
+    }),
+  );
+}
+
+export async function recheckVersion(versionId: string): Promise<ClipVersion> {
+  return unwrap(
+    await api.POST("/api/clip-versions/{version_id}/rule-checks", {
+      params: { path: { version_id: versionId } },
+    }),
+  );
+}
+
+export const OVERRIDE_REASON_MAX = 500;
 
 export async function fetchClipContext(
   id: string,
@@ -198,10 +248,11 @@ export async function fetchLog(
   status: ClipStatus | null,
   offset: number,
   limit = 20,
+  campaignId: string | null = null,
 ): Promise<LogPage> {
   return unwrap(
     await api.GET("/api/log", {
-      params: { query: { source_id: sourceId, status, limit, offset } },
+      params: { query: { source_id: sourceId, campaign_id: campaignId, status, limit, offset } },
     }),
   );
 }

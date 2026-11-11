@@ -4,6 +4,7 @@ import { useEffect, useRef } from "react";
 
 import { ClipStatusBadge } from "@/components/clips/clip-status-badge";
 import { RenderBadge } from "@/components/clips/render-status";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { clipTitle, mediaHref, type QueueClip } from "@/lib/api/clips";
 import { cn } from "@/lib/utils";
@@ -80,6 +81,15 @@ export function QueueList({
                 <span className="min-w-0 flex-1 space-y-0.5">
                   <span className="block truncate text-sm font-medium">{clipTitle(c)}</span>
                   <span className="text-muted-foreground block truncate text-xs">{c.source_name}</span>
+                  {c.campaign_name && (
+                    <Badge
+                      variant="outline"
+                      className="max-w-full truncate"
+                      title={`Campaign: ${c.campaign_name}`}
+                    >
+                      {c.campaign_name}
+                    </Badge>
+                  )}
                   <span className="flex flex-wrap items-center gap-1">
                     {c.score != null && (
                       <span

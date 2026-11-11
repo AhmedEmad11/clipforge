@@ -5,6 +5,7 @@ import { ClipStatusBadge } from "@/components/clips/clip-status-badge";
 import { NotesField } from "@/components/clips/notes-field";
 import { RenderStatus } from "@/components/clips/render-status";
 import { EditPanel } from "@/components/review/edit-panel";
+import { RulesPanel } from "@/components/review/rules-panel";
 import { VersionsList } from "@/components/review/versions-list";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -148,6 +149,7 @@ export function ClipFocus(p: Props) {
             <h2 className="text-xl font-semibold tracking-tight break-words">{clipTitle(clip)}</h2>
             <ClipStatusBadge status={clip.status} />
             {clip.origin === "manual" && <Badge variant="outline">Manual</Badge>}
+            {clip.campaign_name && <Badge variant="outline">Campaign: {clip.campaign_name}</Badge>}
           </div>
           <p className="text-muted-foreground text-sm">
             {p.sourceName ? `${p.sourceName} · ` : ""}
@@ -226,6 +228,16 @@ export function ClipFocus(p: Props) {
           )}
           <OutputState clip={clip} error={p.outputError ?? clip.output_error ?? null} />
         </div>
+
+        {clip.campaign_id && clip.campaign_name && (
+          <RulesPanel
+            key={`${clip.id}-${shown?.id ?? ""}`}
+            clipId={clip.id}
+            campaignId={clip.campaign_id}
+            campaignName={clip.campaign_name}
+            version={shown}
+          />
+        )}
 
         <NotesField key={clip.id} clipId={clip.id} initial={clip.notes} />
 

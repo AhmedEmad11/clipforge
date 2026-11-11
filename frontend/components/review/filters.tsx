@@ -13,6 +13,7 @@ import {
   type QueueSort,
   type RenderStatus,
 } from "@/lib/api/clips";
+import { campaignKeys, fetchCampaigns } from "@/lib/api/campaigns";
 import { fetchSources, sourceKeys, sourceName } from "@/lib/api/sources";
 
 interface Props {
@@ -22,6 +23,11 @@ interface Props {
 
 export function QueueFiltersBar({ filters, onChange }: Props) {
   const sources = useQuery({ queryKey: sourceKeys.list(), queryFn: fetchSources, staleTime: 30_000 });
+  const campaigns = useQuery({
+    queryKey: campaignKeys.list(null),
+    queryFn: () => fetchCampaigns(null),
+    staleTime: 30_000,
+  });
   const toggleStatus = (s: (typeof CLIP_STATUSES)[number]) => {
     const has = filters.statuses.includes(s);
     onChange({
@@ -42,6 +48,21 @@ export function QueueFiltersBar({ filters, onChange }: Props) {
           {(sources.data ?? []).map((s) => (
             <option key={s.id} value={s.id}>
               {sourceName(s)}
+            </option>
+          ))}
+        </Select>
+      </div>
+      <div className="space-y-1">
+        <Label htmlFor="filter-campaign">Campaign</Label>
+        <Select
+          id="filter-campaign"
+          value={filters.campaignId ?? ""}
+          onChange={(e) => onChange({ ...filters, campaignId: e.target.value || null })}
+        >
+          <option value="">All campaigns</option>
+          {(campaigns.data ?? []).map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.name}
             </option>
           ))}
         </Select>
