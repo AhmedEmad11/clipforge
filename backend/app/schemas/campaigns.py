@@ -195,6 +195,23 @@ class RuleChecksOut(BaseModel):
     results: list[RuleResultOut]
 
 
+class ManualChecksIn(BaseModel):
+    """Tick (true) or untick (false) manual checks of one clip version, by check id."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    checks: dict[str, bool] = Field(min_length=1, max_length=MAX_MANUAL_CHECKS)
+
+
+class KeepBlocked(BaseModel):
+    """409 body when Keep is refused because campaign checks fail (FR-CMP-10)."""
+
+    detail: str
+    code: Literal["campaign_rules_failed"]
+    failed_rules: list[RuleResultOut]
+    can_override: bool = Field(description="Send override_reason with status=kept to keep anyway.")
+
+
 class CampaignFileOut(BaseModel):
     id: UUID
     campaign_id: UUID

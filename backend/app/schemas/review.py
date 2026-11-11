@@ -21,6 +21,8 @@ class QueueClip(ClipOut):
     """One row of the review queue: everything the queue shows, in one call (NFR-P3)."""
 
     source_name: str
+    campaign_id: UUID | None = Field(default=None, description="Campaign of the video.")
+    campaign_name: str | None = None
     hook: str | None = Field(description="The candidate's hook line.")
     reason: str | None = Field(description="Why the candidate was picked.")
     post_link_count: int
@@ -43,6 +45,12 @@ class ClipPatch(BaseModel):
     notes: str | None = Field(default=None, max_length=5000)
     reject_reason: str | None = Field(default=None, max_length=500)
     title: str | None = Field(default=None, max_length=200)
+    override_reason: str | None = Field(
+        default=None,
+        max_length=500,
+        description="Keep a clip although a campaign check fails: why the owner accepts it "
+        "(FR-CMP-10). Required then, ignored otherwise.",
+    )
 
 
 class ContextWord(BaseModel):
@@ -126,6 +134,12 @@ class LogClip(BaseModel):
     output_state: OutputStateT
     created_at: datetime
     post_links: list[PostLinkOut]
+    rules_passed: bool | None = Field(
+        default=None, description="Campaign checks of the current version; null if none ran."
+    )
+    rules_override_reason: str | None = Field(
+        default=None, description="Why the clip was kept although a check failed (FR-CMP-10)."
+    )
 
 
 class LogSource(BaseModel):
@@ -136,6 +150,8 @@ class LogSource(BaseModel):
     duration_s: float | None
     created_at: datetime
     status_counts: dict[str, int]
+    campaign_id: UUID | None = None
+    campaign_name: str | None = None
     clips: list[LogClip]
 
 

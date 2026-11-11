@@ -20,12 +20,14 @@ from app.core.render_plan import (
     pick_current,
 )
 from app.core.review import MIN_CLIP_S, output_state, round_time
+from app.models.campaign import Campaign
 from app.models.candidate import Candidate
 from app.models.clip import Clip, ClipVersion
 from app.models.post_link import PostLink
 from app.models.source import Source
 from app.pipeline.clips import create_version, enqueue_render
 from app.pipeline.output import sync_output
+from app.schemas.campaigns import RuleChecksOut, WatermarkSnapshot
 from app.schemas.clips import (
     CaptionStyleOption,
     ClipDetail,
@@ -69,6 +71,10 @@ def version_out(v: ClipVersion) -> ClipVersionOut:
         finished_at=v.finished_at,
         video_url=f"/api/clip-versions/{v.id}/video" if done else None,
         thumbnail_url=f"/api/clip-versions/{v.id}/thumbnail" if done and v.thumbnail_path else None,
+        watermark=WatermarkSnapshot.model_validate(v.watermark) if v.watermark else None,
+        rule_results=RuleChecksOut.model_validate(v.rule_results) if v.rule_results else None,
+        manual_checks={k: bool(x) for k, x in (v.manual_checks or {}).items()},
+        rules_override_reason=v.rules_override_reason,
     )
 
 
@@ -170,8 +176,16 @@ class ClipService:
         links = self.session.scalars(
             select(PostLink).where(PostLink.clip_id == clip_id).order_by(PostLink.posted_at)
         )
+        source = self.session.get(Source, clip.source_id)
+        campaign = (
+            self.session.get(Campaign, source.campaign_id)
+            if source and source.campaign_id
+            else None
+        )
         return ClipDetail(
             **self._out(clip, self._candidate(clip)),
+            campaign_id=campaign.id if campaign else None,
+            campaign_name=campaign.name if campaign else None,
             versions=[version_out(v) for v in sorted(clip.versions, key=lambda v: -v.version)],
             post_links=[post_link_out(link) for link in links],
             output_error=output_error,

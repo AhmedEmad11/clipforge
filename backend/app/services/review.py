@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session, aliased
 from app.adapters.storage import StorageBackend
 from app.config import Settings
 from app.core.captions import PRESETS
-from app.core.render_plan import RenderStatus, rotate_style
+from app.core.render_plan import ClipStatus, RenderStatus, rotate_style
 from app.core.review import (
     MIN_CLIP_S,
     apply_status,
@@ -25,6 +25,7 @@ from app.core.review import (
     title_from_text,
     unique_names,
 )
+from app.models.campaign import Campaign
 from app.models.candidate import Candidate
 from app.models.clip import Clip, ClipVersion
 from app.models.post_link import PostLink
@@ -41,6 +42,7 @@ from app.schemas.review import (
     ManualClipRequest,
     QueueClip,
 )
+from app.services.campaign_checks import CampaignCheckService
 from app.services.clips import ClipService, clip_fields, current_version, version_out
 from app.services.errors import ConflictError, InvalidRequestError, NotFoundError
 
@@ -101,6 +103,7 @@ class ReviewService:
         self,
         *,
         source_id: UUID | None,
+        campaign_id: UUID | None = None,
         statuses: list[str],
         render_states: list[RenderStatusT],
         sort: SortT,
@@ -113,6 +116,8 @@ class ReviewService:
         conditions = []
         if source_id is not None:
             conditions.append(Clip.source_id == source_id)
+        if campaign_id is not None:
+            conditions.append(Source.campaign_id == campaign_id)
         if statuses:
             conditions.append(Clip.status.in_(statuses))
         if render_states:
@@ -127,8 +132,11 @@ class ReviewService:
                 cv,
                 version_count_expr(),
                 link_count_expr(),
+                Source.campaign_id,
+                Campaign.name,
             )
             .join(Source, Source.id == Clip.source_id)
+            .outerjoin(Campaign, Campaign.id == Source.campaign_id)
             .outerjoin(Candidate, Candidate.id == Clip.candidate_id)
             .outerjoin(cv, cv.id == cur_id)
             .where(*conditions)
@@ -145,6 +153,8 @@ class ReviewService:
         ).all()
 
         count_stmt = select(func.count(Clip.id)).select_from(Clip)
+        if campaign_id is not None:
+            count_stmt = count_stmt.join(Source, Source.id == Clip.source_id)
         if render_states:
             count_stmt = count_stmt.outerjoin(cv, cv.id == cur_id)
         count_stmt = count_stmt.where(*conditions)
@@ -156,11 +166,13 @@ class ReviewService:
                 source_name=source_display_name(filename, url),
                 hook=cand.hook if cand else None,
                 reason=cand.reason if cand else None,
+                campaign_id=camp_id,
+                campaign_name=camp_name,
                 post_link_count=links,
                 version_count=versions,
                 current_version=version_out(version) if version else None,
             )
-            for clip, cand, filename, url, version, versions, links in rows
+            for clip, cand, filename, url, version, versions, links, camp_id, camp_name in rows
         ]
         return ClipPage(items=items, total=total, limit=limit, offset=offset)
 
@@ -172,6 +184,9 @@ class ReviewService:
         sent = body.model_fields_set
         output_error: str | None = None
         if "status" in sent and body.status is not None:
+            if body.status == "kept" and clip.status != ClipStatus.KEPT:
+                # One guard for the button, the shortcut and the API (FR-CMP-10).
+                CampaignCheckService(self.session).guard_keep(clip, body.override_reason)
             change = apply_status(clip.status, body.status, body.reject_reason)
             clip.status = change.status
             clip.reject_reason = change.reject_reason

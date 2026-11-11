@@ -28,10 +28,12 @@ from app.models.base import utcnow
 from app.models.clip import Clip, ClipVersion
 from app.models.source import Source
 from app.models.transcript import TranscriptWord
+from app.pipeline.campaign_checks import evaluate_version
 from app.pipeline.clips import RENDER_HINT, dispatch, render_job_id
 from app.pipeline.errors import SourceDeletedError, StageError
 from app.pipeline.output import sync_after_render
 from app.pipeline.render_clip import ProgressFn, RenderJob, RenderOutput, render_clip
+from app.pipeline.watermark import resolve_watermark
 from app.services.app_settings import effective_settings
 
 log = logging.getLogger(__name__)
@@ -115,6 +117,7 @@ def _build_job(
         )
     clip_dir = deps.storage.clip_dir(source.id, clip.id)
     stem = f"v{version.version}"
+    watermark, notes = resolve_watermark(session, deps.storage, source)
     return RenderJob(
         source_path=path,
         src_w=source.width,
@@ -132,6 +135,10 @@ def _build_job(
         workdir=clip_dir / f".work-{stem}",
         out_video=clip_dir / f"{stem}.mp4.part",
         out_thumbnail=clip_dir / f"{stem}.jpg.part",
+        watermark_path=watermark.path if watermark else None,
+        watermark=watermark.overlay if watermark else None,
+        watermark_snapshot=watermark.snapshot if watermark else None,
+        notes=tuple(notes),
     )
 
 
@@ -206,11 +213,13 @@ def execute_render(version_id: UUID, deps: RenderDeps | None = None) -> dict[str
             version.width, version.height = output.width, output.height
             version.fps, version.duration_s = output.fps, output.duration_s
             version.thumbnail_time_s = output.thumbnail_time_s
-            version.warnings = output.warnings
+            version.warnings = [*output.warnings, *job.notes]
+            version.watermark = job.watermark_snapshot  # what this render used (FR-CMP-07)
             version.render_seconds = round(time.monotonic() - t0, 1)
             version.finished_at = utcnow()
-            session.commit()
             clip_id = version.clip_id
+            _check_rules(session, version, clip_id)
+            session.commit()
         shutil.rmtree(job.workdir, ignore_errors=True)
         _refresh_output_copy(deps, clip_id)
         seconds = round(time.monotonic() - t0, 1)
@@ -219,6 +228,19 @@ def execute_render(version_id: UUID, deps: RenderDeps | None = None) -> dict[str
     except SourceDeletedError:
         _discard(job)
         return {"skipped": "clip version was deleted"}
+
+
+def _check_rules(session: Session, version: ClipVersion, clip_id: UUID) -> None:
+    """Run the campaign checks on a finished render (FR-CMP-09). A problem here must not fail the
+    render: Keep re-runs the checks."""
+    try:
+        with session.begin_nested():
+            clip = session.get(Clip, clip_id)
+            source = session.get(Source, clip.source_id) if clip else None
+            if source is not None and source.campaign_id is not None:
+                evaluate_version(session, version, source)
+    except Exception:  # noqa: BLE001
+        log.exception("could not run the campaign checks for %s", version.id)
 
 
 def _refresh_output_copy(deps: RenderDeps, clip_id: UUID) -> None:

@@ -11,7 +11,8 @@ from sqlalchemy.orm import Session
 from app.adapters.storage import get_storage
 from app.config import get_settings
 from app.db import get_session
-from app.schemas.clips import ClipDetail, ClipStatusT, PostLinkOut, RenderStatusT
+from app.schemas.campaigns import KeepBlocked, ManualChecksIn
+from app.schemas.clips import ClipDetail, ClipStatusT, ClipVersionOut, PostLinkOut, RenderStatusT
 from app.schemas.review import (
     ClipContext,
     ClipPage,
@@ -25,6 +26,7 @@ from app.schemas.review import (
 )
 from app.schemas.sources import ErrorDetail
 from app.services.app_settings import effective_settings
+from app.services.campaign_checks import CampaignCheckService
 from app.services.hooks import HookService
 from app.services.links import LinkService
 from app.services.review import ReviewService, SortT
@@ -61,6 +63,11 @@ def get_link_reader(session: Annotated[Session, Depends(get_session)]) -> LinkSe
     return LinkService(session=session, settings=get_settings(), storage=get_storage())
 
 
+def get_check_service(session: Annotated[Session, Depends(get_session)]) -> CampaignCheckService:
+    return CampaignCheckService(session=session)
+
+
+CheckDep = Annotated[CampaignCheckService, Depends(get_check_service)]
 ReviewDep = Annotated[ReviewService, Depends(get_review_service)]
 ReviewReadDep = Annotated[ReviewService, Depends(get_review_reader)]
 LinkReadDep = Annotated[LinkService, Depends(get_link_reader)]
@@ -72,6 +79,9 @@ HookDep = Annotated[HookService, Depends(get_hook_service)]
 def list_review_queue(
     service: ReviewReadDep,
     source_id: UUID | None = None,
+    campaign_id: Annotated[
+        UUID | None, Query(description="Only clips of videos in this campaign.")
+    ] = None,
     status: Annotated[
         list[ClipStatusT] | None, Query(description="Repeat to allow several.")
     ] = None,
@@ -85,6 +95,7 @@ def list_review_queue(
     """The review queue: clips of all sources with everything the queue shows, in one call."""
     return service.queue(
         source_id=source_id,
+        campaign_id=campaign_id,
         statuses=list(status or []),
         render_states=list(render_state or []),
         sort=sort,
@@ -126,13 +137,39 @@ def download_clips_zip(
     "/clips/{clip_id}",
     operation_id="update_clip",
     response_model=ClipDetail,
-    responses={**_NOT_FOUND, **_INVALID},
+    responses={**_NOT_FOUND, **_INVALID, 409: {"model": KeepBlocked}},
 )
 def update_clip(clip_id: UUID, body: ClipPatch, service: ReviewDep) -> ClipDetail:
     """Keep, reject or reset a clip, set notes, title or the reject reason. Keeping copies the
     MP4 to the output folder; rejecting or resetting removes it. `output_error` says if that
-    copy failed."""
+    copy failed.
+
+    For a video in a campaign, `status: "kept"` is refused with 409 (`code:
+    "campaign_rules_failed"`, `failed_rules`) while a campaign check fails. Send the same
+    request again with `override_reason` set to a non-empty text to keep it anyway (FR-CMP-10)."""
     return service.patch(clip_id, body)
+
+
+@router.put(
+    "/clip-versions/{version_id}/manual-checks",
+    operation_id="set_manual_checks",
+    response_model=ClipVersionOut,
+    responses={**_NOT_FOUND, **_INVALID},
+)
+def set_manual_checks(version_id: UUID, body: ManualChecksIn, service: CheckDep) -> ClipVersionOut:
+    """Tick or untick manual checks of a clip version; the version is checked again."""
+    return service.set_manual_checks(version_id, body)
+
+
+@router.post(
+    "/clip-versions/{version_id}/rule-checks",
+    operation_id="recheck_version",
+    response_model=ClipVersionOut,
+    responses={**_NOT_FOUND, **_INVALID, **_CONFLICT},
+)
+def recheck_version(version_id: UUID, service: CheckDep) -> ClipVersionOut:
+    """Check a rendered version again against the campaign's current checklist."""
+    return service.recheck(version_id)
 
 
 @router.get(
@@ -248,9 +285,16 @@ def delete_post_link(link_id: UUID, service: LinkDep) -> Response:
 def get_log(
     service: LinkReadDep,
     source_id: UUID | None = None,
+    campaign_id: Annotated[UUID | None, Query(description="Only videos in this campaign.")] = None,
     status: Annotated[ClipStatusT | None, Query(description="Only clips with this status.")] = None,
     limit: Annotated[int, Query(ge=1, le=500)] = 100,
     offset: Annotated[int, Query(ge=0)] = 0,
 ) -> LogPage:
     """All videos (newest first) with their clips, statuses, notes and post links."""
-    return service.log(source_id=source_id, status=status, limit=limit, offset=offset)
+    return service.log(
+        source_id=source_id,
+        campaign_id=campaign_id,
+        status=status,
+        limit=limit,
+        offset=offset,
+    )

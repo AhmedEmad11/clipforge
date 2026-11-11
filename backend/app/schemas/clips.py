@@ -6,6 +6,8 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from app.schemas.campaigns import RuleChecksOut, WatermarkSnapshot
+
 RenderStatusT = Literal["queued", "running", "done", "failed"]
 ClipStatusT = Literal["to_review", "kept", "rejected", "posted"]
 LayoutT = Literal["auto_crop", "fit_blur", "split"]
@@ -67,6 +69,18 @@ class ClipVersionOut(BaseModel):
     finished_at: datetime | None
     video_url: str | None = Field(description="Set when the render is done. Supports Range.")
     thumbnail_url: str | None
+    watermark: WatermarkSnapshot | None = Field(
+        default=None, description="The watermark this render carries, or null (FR-CMP-07)."
+    )
+    rule_results: RuleChecksOut | None = Field(
+        default=None, description="Campaign checks of this render; null without a campaign."
+    )
+    manual_checks: dict[str, bool] = Field(
+        default_factory=dict, description="Ticked manual checks by check id (FR-CMP-09)."
+    )
+    rules_override_reason: str | None = Field(
+        default=None, description="Why the clip was kept although a check failed (FR-CMP-10)."
+    )
 
 
 class ClipOut(BaseModel):
@@ -102,6 +116,8 @@ class PostLinkOut(BaseModel):
 
 
 class ClipDetail(ClipOut):
+    campaign_id: UUID | None = Field(default=None, description="Campaign of the clip's video.")
+    campaign_name: str | None = None
     versions: list[ClipVersionOut]
     post_links: list[PostLinkOut]
     output_error: str | None = Field(

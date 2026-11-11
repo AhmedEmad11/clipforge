@@ -13,6 +13,7 @@ from app.config import Settings
 from app.core.render_plan import ClipStatus
 from app.core.review import output_state, source_display_name, status_after_link, validate_post_url
 from app.models.base import utcnow
+from app.models.campaign import Campaign
 from app.models.candidate import Candidate
 from app.models.clip import Clip, ClipVersion
 from app.models.post_link import PostLink
@@ -119,6 +120,7 @@ class LinkService:
         self,
         *,
         source_id: UUID | None,
+        campaign_id: UUID | None = None,
         status: str | None,
         limit: int,
         offset: int,
@@ -127,18 +129,21 @@ class LinkService:
         src_filter = []
         if source_id is not None:
             src_filter.append(Source.id == source_id)
+        if campaign_id is not None:
+            src_filter.append(Source.campaign_id == campaign_id)
         if status:
             src_filter.append(exists().where(Clip.source_id == Source.id, Clip.status == status))
         total = int(self.session.scalar(select(func.count(Source.id)).where(*src_filter)) or 0)
-        sources = list(
-            self.session.scalars(
-                select(Source)
-                .where(*src_filter)
-                .order_by(Source.created_at.desc(), Source.id)
-                .limit(limit)
-                .offset(offset)
-            )
-        )
+        source_rows = self.session.execute(
+            select(Source, Campaign.name)
+            .outerjoin(Campaign, Campaign.id == Source.campaign_id)
+            .where(*src_filter)
+            .order_by(Source.created_at.desc(), Source.id)
+            .limit(limit)
+            .offset(offset)
+        ).all()
+        sources = [row[0] for row in source_rows]
+        campaign_names = {row[0].id: row[1] for row in source_rows}
         ids = [s.id for s in sources]
         cv = aliased(ClipVersion)
         clip_stmt = (
@@ -186,6 +191,8 @@ class LinkService:
                     output_state=output_state(clip.status, clip.output_path),
                     created_at=clip.created_at,
                     post_links=links_by_clip.get(clip.id, []),
+                    rules_passed=(version.rule_results or {}).get("passed") if version else None,
+                    rules_override_reason=version.rules_override_reason if version else None,
                 )
             )
         items = [
@@ -197,6 +204,8 @@ class LinkService:
                 duration_s=s.duration_s,
                 created_at=s.created_at,
                 status_counts=counts[s.id],
+                campaign_id=s.campaign_id,
+                campaign_name=campaign_names.get(s.id),
                 clips=by_source[s.id],
             )
             for s in sources
