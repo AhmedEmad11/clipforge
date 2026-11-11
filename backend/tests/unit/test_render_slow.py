@@ -245,3 +245,41 @@ def test_fr_cmp_05_watermark_is_on_every_frame_above_the_captions(
         assert pixel(plain.out_video, t, x, y) != (r, g, b)
     # away from the watermark both renders match
     assert pixel(plain.out_video, 1.0, 100, 960) == pixel(marked_job.out_video, 1.0, 100, 960)
+
+
+def test_fr_cmp_05_transparent_padding_is_trimmed_before_scaling(
+    tmp_path: Path, fixture_dir: Path
+) -> None:
+    """A 1000x500 PNG that is transparent except a 300x100 magenta logo: after the trim the
+    logo (not the whole image) is 20% of the frame wide, at the configured corner."""
+    from dataclasses import replace as _replace
+
+    from app.adapters.video.render import read_image_alpha
+    from app.core.watermark import alpha_bbox
+
+    logo = tmp_path / "padded.png"
+    ffmpeg(
+        "-f", "lavfi", "-i", "color=c=black@0.0:s=1000x500,format=rgba",
+        "-f", "lavfi", "-i", "color=c=magenta:s=300x100,format=rgba",
+        "-filter_complex", "[0][1]overlay=x=100:y=350:format=auto",
+        "-frames:v", "1", str(logo),
+    )  # fmt: skip
+    alpha, w, h = read_image_alpha(logo)
+    box = alpha_bbox(alpha, w, h)
+    assert box == (100, 350, 300, 100)
+    spec = WatermarkOverlay("bottom_right", 20, 1.0, 40, trim=box)
+    src = fixture_dir / "tiny.mp4"
+    marked_job = job(tmp_path, src, 320, 240, 0.0, 2.0, "fit_blur")
+    marked_job = _replace(
+        marked_job,
+        watermark_path=logo,
+        watermark=spec,
+        watermark_snapshot=snapshot("x", "padded.png", "campaign", spec),
+    )
+    render_clip(marked_job, SETTINGS, lambda f: None, lambda conf, iou: FixedFaces(0.5))
+    # 216 px wide, 72 px high, bottom-right corner at x 1080-40-216, y 1920-40-72.
+    left, top, right, bottom = 1080 - 40 - 216, 1920 - 40 - 72, 1080 - 40, 1920 - 40
+    for x, y in ((left + 4, top + 4), (right - 6, bottom - 6), ((left + right) // 2, top + 36)):
+        r, g, b = pixel(marked_job.out_video, 1.0, x, y)
+        assert r > 200 and g < 60 and b > 200, (x, y, r, g, b)
+    assert pixel(marked_job.out_video, 1.0, left - 10, top + 36) != (r, g, b)

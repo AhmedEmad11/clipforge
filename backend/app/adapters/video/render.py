@@ -12,7 +12,7 @@ from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-from app.adapters.video.ffmpeg import MediaToolError, run_ffmpeg_progress
+from app.adapters.video.ffmpeg import MediaToolError, run_ffmpeg_progress, run_ffprobe
 from app.core.render_plan import OUTPUT_HEIGHT, OUTPUT_WIDTH, Layout, parse_loudnorm_json
 from app.core.shots import parse_scene_cuts
 from app.core.watermark import WatermarkOverlay, overlay_graph
@@ -214,6 +214,49 @@ def build_loudnorm_measure_args(
         "null",
         "-",
     ]
+
+
+def build_alpha_args(src: str | Path) -> list[str]:
+    """The image's alpha channel as raw gray bytes on stdout (255 for an image without alpha)."""
+    return [
+        *_BASE,
+        "-v",
+        "error",
+        "-i",
+        str(src),
+        "-frames:v",
+        "1",
+        "-vf",
+        "format=rgba,alphaextract",
+        "-f",
+        "rawvideo",
+        "-pix_fmt",
+        "gray",
+        "-",
+    ]
+
+
+def read_image_alpha(src: str | Path, *, timeout: float = 60) -> tuple[bytes, int, int]:
+    """(alpha bytes, width, height) of an image."""
+    try:
+        probe = run_ffprobe(src)
+    except OSError as exc:
+        raise MediaToolError("ffprobe cannot run on this worker") from exc
+    stream = next((s for s in probe.get("streams", []) if s.get("codec_type") == "video"), None)
+    if stream is None or not stream.get("width") or not stream.get("height"):
+        raise MediaToolError("the watermark file is not an image")
+    width, height = int(stream["width"]), int(stream["height"])
+    try:
+        result = subprocess.run(  # noqa: S603
+            build_alpha_args(src), capture_output=True, timeout=timeout, check=False
+        )
+    except OSError as exc:
+        raise MediaToolError("ffmpeg cannot run on this worker") from exc
+    except subprocess.TimeoutExpired as exc:
+        raise MediaToolError(f"ffmpeg timed out after {timeout:.0f}s") from exc
+    if result.returncode != 0 or len(result.stdout) != width * height:
+        raise MediaToolError("ffmpeg could not read the watermark image")
+    return result.stdout, width, height
 
 
 def build_thumbnail_args(src: str | Path, dst: str | Path, *, time_s: float) -> list[str]:

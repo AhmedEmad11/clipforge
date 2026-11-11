@@ -8,9 +8,11 @@ from app.adapters.video import render as vr
 from app.core.campaigns import WatermarkPosition
 from app.core.watermark import (
     WatermarkOverlay,
+    alpha_bbox,
     overlay_graph,
     overlay_position,
     snapshot,
+    trim_box,
     watermark_width_px,
 )
 
@@ -107,3 +109,40 @@ def test_fr_cmp_07_snapshot_records_image_and_settings() -> None:
         "opacity": 0.85,
         "margin_px": 40,
     }
+
+
+def _alpha(w: int, h: int, rect: tuple[int, int, int, int] | None, value: int = 255) -> bytes:
+    rows = bytearray(w * h)
+    if rect:
+        x, y, rw, rh = rect
+        for yy in range(y, y + rh):
+            rows[yy * w + x : yy * w + x + rw] = bytes([value]) * rw
+    return bytes(rows)
+
+
+def test_fr_cmp_05_alpha_bbox_finds_the_visible_logo() -> None:
+    assert alpha_bbox(_alpha(50, 30, (5, 20, 20, 7)), 50, 30) == (5, 20, 20, 7)
+    assert alpha_bbox(_alpha(10, 10, (0, 0, 10, 10)), 10, 10) == (0, 0, 10, 10)
+    assert alpha_bbox(_alpha(10, 10, (3, 4, 1, 1)), 10, 10) == (3, 4, 1, 1)
+
+
+def test_fr_cmp_05_alpha_bbox_ignores_faint_noise_and_empty_images() -> None:
+    assert alpha_bbox(_alpha(10, 10, None), 10, 10) is None
+    assert alpha_bbox(_alpha(10, 10, (0, 0, 10, 10), value=8), 10, 10) is None  # <= threshold
+    assert alpha_bbox(_alpha(10, 10, (2, 2, 3, 3), value=9), 10, 10) == (2, 2, 3, 3)
+    with pytest.raises(ValueError):
+        alpha_bbox(b"\x00" * 5, 10, 10)
+
+
+def test_fr_cmp_05_trim_box_is_none_without_padding() -> None:
+    assert trim_box((0, 0, 10, 10), 10, 10) is None
+    assert trim_box(None, 10, 10) is None
+    assert trim_box((1, 2, 3, 4), 10, 10) == (1, 2, 3, 4)
+
+
+def test_fr_cmp_05_overlay_graph_crops_before_scaling() -> None:
+    g = overlay_graph(WatermarkOverlay("bottom_center", 20, 1.0, 40, trim=(20, 1000, 650, 70)))
+    assert g.startswith("[1:v]format=rgba,crop=650:70:20:1000,scale=216:-2[wm];")
+    snap = snapshot("p", "f", "campaign", WatermarkOverlay(trim=(1, 2, 3, 4)))
+    assert snap["trim"] == [1, 2, 3, 4]
+    assert "trim" not in snapshot("p", "f", "campaign", WatermarkOverlay())

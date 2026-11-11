@@ -1,15 +1,17 @@
 """Which watermark a source's clips get (FR-CMP-05..07): the campaign's, the video's own, or
 none. Resolved when a render starts, so a re-cut always uses the current one."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
 from sqlalchemy.orm import Session
 
 from app.adapters.storage import StorageBackend
+from app.adapters.video.ffmpeg import MediaToolError
+from app.adapters.video.render import read_image_alpha
 from app.core.campaigns import WatermarkMode
-from app.core.watermark import WatermarkOverlay, snapshot
+from app.core.watermark import WatermarkOverlay, alpha_bbox, snapshot, trim_box
 from app.models.campaign import Campaign
 from app.models.source import Source
 from app.pipeline.errors import StageError
@@ -33,10 +35,39 @@ def _overlay(data: dict[str, Any] | None) -> WatermarkOverlay:
     )
 
 
+EMPTY_NOTE = {
+    "kind": "watermark",
+    "message": "The watermark image is fully transparent, so the clip has no watermark. "
+    "Upload a watermark with a visible logo and re-cut the clip.",
+}
+
+
 def resolve_watermark(
     session: Session, storage: StorageBackend, source: Source
 ) -> tuple[ResolvedWatermark | None, list[dict[str, Any]]]:
-    """(watermark or None, notes for the version's warnings)."""
+    """(watermark or None, notes for the version's warnings). Transparent padding around the
+    logo is trimmed (FR-CMP-05); an image with nothing visible is skipped with a note."""
+    found, notes = _resolve(session, storage, source)
+    if found is None:
+        return None, notes
+    try:
+        alpha, w, h = read_image_alpha(found.path)
+    except MediaToolError:
+        return found, notes  # cannot measure it: use the whole image
+    box = alpha_bbox(alpha, w, h)
+    if box is None:
+        return None, [*notes, EMPTY_NOTE]
+    trim = trim_box(box, w, h)
+    if trim is None:
+        return found, notes
+    overlay = replace(found.overlay, trim=trim)
+    snap = {**found.snapshot, "trim": list(trim)}
+    return ResolvedWatermark(found.path, overlay, snap), notes
+
+
+def _resolve(
+    session: Session, storage: StorageBackend, source: Source
+) -> tuple[ResolvedWatermark | None, list[dict[str, Any]]]:
     mode = source.watermark_mode
     if mode == WatermarkMode.NONE:
         return None, []
