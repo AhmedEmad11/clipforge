@@ -83,7 +83,7 @@ describe("Log", () => {
       screen.getByRole("search", { name: "Log filters" }).querySelector("#log-status")!,
       "posted",
     );
-    await waitFor(() => expect(m.fetchLog).toHaveBeenLastCalledWith(null, "posted", 0));
+    await waitFor(() => expect(m.fetchLog).toHaveBeenLastCalledWith(null, "posted", 0, 20, null));
   });
 
   it("validates the link client-side before calling the API", async () => {

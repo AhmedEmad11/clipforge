@@ -6,6 +6,7 @@ import { toast } from "sonner";
 
 import { ClipStatusBadge } from "@/components/clips/clip-status-badge";
 import { NotesField } from "@/components/clips/notes-field";
+import { RulesBadge } from "@/components/log/rules-badge";
 import { PostLinks, type PostLinkValues } from "@/components/log/post-links";
 import { Badge } from "@/components/ui/badge";
 import { Select } from "@/components/ui/input";
@@ -15,6 +16,7 @@ import {
   CLIP_STATUSES,
   clipTitle,
   deletePostLink,
+  KeepBlockedError,
   mediaHref,
   patchClip,
   STATUS_LABELS,
@@ -41,7 +43,12 @@ export function LogClipRow({ clip }: { clip: LogClip }) {
       setStatusError(null);
       refreshAll();
     },
-    onError: (err) => setStatusError(describeApiError("Changing the status", err)),
+    onError: (err) =>
+      setStatusError(
+        err instanceof KeepBlockedError
+          ? `Keep is blocked by the campaign rules: ${err.failedRules.map((r) => `${r.label} (${r.reason})`).join("; ")} Open the clip in Review to tick the checks or keep it with a reason.`
+          : describeApiError("Changing the status", err),
+      ),
   });
 
   const add = useMutation({
@@ -97,6 +104,7 @@ export function LogClipRow({ clip }: { clip: LogClip }) {
             <span className="font-medium">{title}</span>
             <ClipStatusBadge status={clip.status} />
             {clip.origin === "manual" && <Badge variant="outline">Manual</Badge>}
+            <RulesBadge rulesPassed={clip.rules_passed} overrideReason={clip.rules_override_reason} />
             {clip.output_state === "copied" && <Badge variant="success">In output folder</Badge>}
             {clip.output_state === "pending" && <Badge variant="outline">Output copy pending</Badge>}
           </div>
@@ -105,6 +113,11 @@ export function LogClipRow({ clip }: { clip: LogClip }) {
             {clip.duration_s != null && <>{formatDuration(clip.duration_s)} · </>}
             {clip.render_status && clip.render_status !== "done" && <>render {clip.render_status}</>}
           </p>
+          {clip.rules_override_reason && (
+            <p className="text-sm">
+              <strong>Override reason:</strong> {clip.rules_override_reason}
+            </p>
+          )}
           {clip.status === "rejected" && clip.reject_reason && (
             <p className="text-sm">
               <strong>Rejected:</strong> {clip.reject_reason}

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useState } from "react";
 
 import { LogClipRow } from "@/components/log/log-clip-row";
+import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select } from "@/components/ui/input";
@@ -18,6 +19,7 @@ import {
   type ClipStatus,
   type LogSource,
 } from "@/lib/api/clips";
+import { campaignKeys, fetchCampaigns } from "@/lib/api/campaigns";
 import { describeApiError } from "@/lib/api/errors";
 import { fetchSources, sourceKeys, sourceName } from "@/lib/api/sources";
 import { formatDateTime } from "@/lib/format";
@@ -64,7 +66,14 @@ function SourceCard({ source }: { source: LogSource }) {
             )}
           </div>
         </div>
-        <p className="text-muted-foreground text-xs">Added {formatDateTime(source.created_at)}</p>
+        <p className="text-muted-foreground flex flex-wrap items-center gap-2 text-xs">
+          <span>Added {formatDateTime(source.created_at)}</span>
+          {source.campaign_id && source.campaign_name && (
+            <Link href={`/campaigns/${source.campaign_id}`} className="hover:underline">
+              <Badge variant="outline">Campaign: {source.campaign_name}</Badge>
+            </Link>
+          )}
+        </p>
         <Counts counts={source.status_counts} />
       </CardHeader>
       <CardContent>
@@ -85,10 +94,16 @@ function SourceCard({ source }: { source: LogSource }) {
 export function LogView() {
   const [sourceId, setSourceId] = useState<string | null>(null);
   const [status, setStatus] = useState<ClipStatus | null>(null);
+  const [campaignId, setCampaignId] = useState<string | null>(null);
+  const campaigns = useQuery({
+    queryKey: campaignKeys.list(null),
+    queryFn: () => fetchCampaigns(null),
+    staleTime: 30_000,
+  });
   const sources = useQuery({ queryKey: sourceKeys.list(), queryFn: fetchSources, staleTime: 30_000 });
   const log = useInfiniteQuery({
-    queryKey: clipKeys.log(sourceId, status),
-    queryFn: ({ pageParam }) => fetchLog(sourceId, status, pageParam),
+    queryKey: clipKeys.log(sourceId, status, campaignId),
+    queryFn: ({ pageParam }) => fetchLog(sourceId, status, pageParam, 20, campaignId),
     initialPageParam: 0,
     getNextPageParam: (last, all) => {
       const loaded = all.reduce((n, p) => n + p.items.length, 0);
@@ -96,7 +111,7 @@ export function LogView() {
     },
   });
   const items = log.data?.pages.flatMap((p) => p.items) ?? [];
-  const filtered = sourceId !== null || status !== null;
+  const filtered = sourceId !== null || status !== null || campaignId !== null;
 
   let body: React.ReactNode;
   if (log.isError) {
@@ -175,6 +190,22 @@ export function LogView() {
             {(sources.data ?? []).map((s) => (
               <option key={s.id} value={s.id}>
                 {sourceName(s)}
+              </option>
+            ))}
+          </Select>
+        </div>
+        <div className="space-y-1">
+          <Label htmlFor="log-campaign">Campaign</Label>
+          <Select
+            id="log-campaign"
+            value={campaignId ?? ""}
+            onChange={(e) => setCampaignId(e.target.value || null)}
+            className="w-52"
+          >
+            <option value="">All campaigns</option>
+            {(campaigns.data ?? []).map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
               </option>
             ))}
           </Select>
