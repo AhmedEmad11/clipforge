@@ -34,8 +34,9 @@ export function validateUrl(value: string): string | null {
   return null;
 }
 
-export function validateNote(value: string): string | null {
-  if (!value.trim()) return "Permission note is required.";
+/** The note is required, except that a video in a campaign defaults to the campaign name (FR-CMP-04). */
+export function validateNote(value: string, hasCampaign = false): string | null {
+  if (!value.trim()) return hasCampaign ? null : "Permission note is required.";
   if (value.length > NOTE_MAX_LENGTH) return `Permission note must be at most ${NOTE_MAX_LENGTH} characters.`;
   return null;
 }
@@ -45,6 +46,8 @@ export interface AddVideoInput {
   file: { name: string; size: number } | null;
   url: string;
   note: string;
+  /** A campaign is picked, so the note may stay empty. */
+  hasCampaign?: boolean;
 }
 
 export interface AddVideoErrors {
@@ -62,7 +65,7 @@ export function validateAddVideo(input: AddVideoInput): AddVideoErrors {
     const e = validateUrl(input.url);
     if (e) errors.url = e;
   }
-  const n = validateNote(input.note);
+  const n = validateNote(input.note, input.hasCampaign);
   if (n) errors.note = n;
   return errors;
 }

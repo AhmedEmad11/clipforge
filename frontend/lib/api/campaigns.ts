@@ -2,6 +2,7 @@ import type { components } from "./schema";
 import { api } from "./client";
 import { API_BASE_URL } from "./config";
 import { requestError } from "./errors";
+import { rawBody } from "./raw-body";
 
 export type CampaignSummary = components["schemas"]["CampaignSummary"];
 export type Campaign = components["schemas"]["CampaignOut"];
@@ -53,12 +54,6 @@ export async function updateCampaign(id: string, body: CampaignPatch): Promise<C
 export async function deleteCampaign(id: string): Promise<void> {
   expectOk(await api.DELETE("/api/campaigns/{campaign_id}", { params: { path: { campaign_id: id } } }));
 }
-
-/** A raw-body upload: the file is the request body and the name goes in the query string. */
-const rawBody = {
-  bodySerializer: (b: unknown) => b as BodyInit,
-  headers: { "Content-Type": "application/octet-stream" },
-};
 
 export async function uploadCampaignFile(id: string, file: File): Promise<CampaignFile> {
   return unwrap(

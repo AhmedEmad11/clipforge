@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { parseErrorBody } from "@/lib/api/errors";
-import { validateAddVideo, validateFile, validateUrl } from "@/lib/validation";
+import { validateAddVideo, validateFile, validateNote, validateUrl } from "@/lib/validation";
 
 describe("validation", () => {
   it("requires a permission note", () => {
@@ -29,5 +29,13 @@ describe("validation", () => {
     });
     expect(p.fields.url).toBe("Private URLs are blocked");
     expect(p.message).toContain("url");
+  });
+});
+
+describe("validateNote with a campaign", () => {
+  it("allows an empty note only when a campaign is picked", () => {
+    expect(validateNote("  ")).toBe("Permission note is required.");
+    expect(validateNote("  ", true)).toBeNull();
+    expect(validateNote("x".repeat(501), true)).toMatch(/at most/);
   });
 });

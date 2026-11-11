@@ -2,6 +2,7 @@ import type { components } from "./schema";
 import { api } from "./client";
 import { API_BASE_URL } from "./config";
 import { requestError } from "./errors";
+import { rawBody } from "./raw-body";
 import type { SourceLanguage } from "@/lib/language";
 
 export type SourceSummary = components["schemas"]["SourceSummary"];
@@ -11,6 +12,8 @@ export type PermissionType = components["schemas"]["PermissionType"];
 export type UploadCreate = components["schemas"]["UploadCreate"];
 export type UrlSourceCreate = components["schemas"]["UrlSourceCreate"];
 export type Transcript = components["schemas"]["TranscriptOut"];
+export type SourcePatch = components["schemas"]["SourcePatch"];
+export type WatermarkMode = SourceDetail["watermark_mode"];
 export type UploadState = components["schemas"]["UploadState"];
 
 export const sourceKeys = {
@@ -73,6 +76,26 @@ export async function setSourceLanguage(id: string, language: SourceLanguage) {
       params: { path: { source_id: id } },
       body: { language },
     }),
+  );
+}
+
+export async function updateSource(id: string, body: SourcePatch) {
+  return unwrap(await api.PATCH("/api/sources/{source_id}", { params: { path: { source_id: id } }, body }));
+}
+
+export async function uploadSourceWatermark(id: string, file: File) {
+  return unwrap(
+    await api.PUT("/api/sources/{source_id}/watermark", {
+      params: { path: { source_id: id }, query: { filename: file.name } },
+      body: file as unknown as string,
+      ...rawBody,
+    }),
+  );
+}
+
+export async function deleteSourceWatermark(id: string) {
+  return unwrap(
+    await api.DELETE("/api/sources/{source_id}/watermark", { params: { path: { source_id: id } } }),
   );
 }
 

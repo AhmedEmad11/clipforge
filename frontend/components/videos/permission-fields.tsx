@@ -16,6 +16,7 @@ export function PermissionFields({
   onNoteBlur,
   error,
   disabled,
+  campaignName = null,
 }: {
   idPrefix?: string;
   type: PermissionType;
@@ -25,6 +26,8 @@ export function PermissionFields({
   onNoteBlur?: () => void;
   error?: string;
   disabled?: boolean;
+  /** Name of the picked campaign: the note becomes optional and defaults to it. */
+  campaignName?: string | null;
 }) {
   return (
     <>
@@ -45,11 +48,12 @@ export function PermissionFields({
       </div>
 
       <div className="space-y-1.5">
-        <Label htmlFor={`${idPrefix}-note`}>Permission note</Label>
+        <Label htmlFor={`${idPrefix}-note`}>Permission note{campaignName ? " (optional)" : ""}</Label>
         <Textarea
           id={`${idPrefix}-note`}
           value={note}
           maxLength={NOTE_MAX_LENGTH}
+          placeholder={campaignName ?? undefined}
           disabled={disabled}
           aria-invalid={!!error}
           aria-describedby={`${idPrefix}-note-help`}
@@ -57,7 +61,9 @@ export function PermissionFields({
           onBlur={onNoteBlur}
         />
         <p id={`${idPrefix}-note-help`} className="text-muted-foreground flex justify-between text-xs">
-          <span>e.g. campaign name or link</span>
+          <span>
+            {campaignName ? `Left empty, the note is "${campaignName}"` : "e.g. campaign name or link"}
+          </span>
           <span>
             {note.length}/{NOTE_MAX_LENGTH}
           </span>

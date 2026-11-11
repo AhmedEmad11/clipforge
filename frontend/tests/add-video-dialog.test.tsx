@@ -11,6 +11,24 @@ vi.mock("@/lib/api/sources", async (orig) => ({
 }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn() } }));
 
+vi.mock("next/link", () => ({ default: ({ children }: { children: React.ReactNode }) => <a>{children}</a> }));
+vi.mock("@/lib/api/campaigns", async (orig) => ({
+  ...(await orig<typeof import("@/lib/api/campaigns")>()),
+  fetchCampaigns: async () => [
+    {
+      id: "c1",
+      name: "Summer Push",
+      status: "active",
+      link: null,
+      deadline: null,
+      source_count: 0,
+      file_count: 0,
+      has_watermark: true,
+      created_at: "2026-11-10T10:00:00Z",
+    },
+  ],
+}));
+
 import { AddVideoDialog } from "@/components/videos/add-video-dialog";
 
 function setup() {
@@ -71,5 +89,28 @@ describe("AddVideoDialog", () => {
       permission_note: "Campaign X",
       language: "ar",
     });
+  });
+
+  it("makes the note optional when a campaign is picked and defaults it to the campaign name", async () => {
+    createUrlSource.mockResolvedValue({ id: "s9" });
+    setup();
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "From URL" }));
+    await user.type(screen.getByLabelText("Video URL"), "https://example.com/a.mp4");
+    expect(screen.getByRole("button", { name: "Add URL" })).toBeDisabled();
+
+    await screen.findByRole("option", { name: "Summer Push" });
+    await user.selectOptions(screen.getByLabelText("Campaign (optional)"), "Summer Push");
+    expect(screen.getByLabelText("Permission note (optional)")).toHaveAttribute("placeholder", "Summer Push");
+    const submit = screen.getByRole("button", { name: "Add URL" });
+    expect(submit).toBeEnabled();
+    await user.click(submit);
+    expect(createUrlSource).toHaveBeenCalledWith(
+      expect.objectContaining({
+        campaign_id: "c1",
+        watermark_mode: "campaign",
+        permission_note: "Summer Push",
+      }),
+    );
   });
 });

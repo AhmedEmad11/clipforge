@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
+import { CampaignPicker } from "@/components/campaigns/campaign-picker";
+import { WatermarkModeFields, type WatermarkMode } from "@/components/campaigns/watermark-mode-fields";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -20,8 +22,12 @@ import {
   createUrlSource,
   deleteSource,
   sourceKeys,
+  uploadSourceWatermark,
   type PermissionType,
 } from "@/lib/api/sources";
+import type { CampaignSummary } from "@/lib/api/campaigns";
+import { DEFAULT_WATERMARK, type WatermarkSettings } from "@/lib/campaigns";
+import { watermarkSettingsError } from "@/components/campaigns/watermark-settings-fields";
 import { formatBytes, formatSpeed } from "@/lib/format";
 import { DEFAULT_LANGUAGE, type SourceLanguage } from "@/lib/language";
 import { UploadCancelledError, UploadError, uploadFile, type UploadProgress } from "@/lib/upload";
@@ -47,6 +53,10 @@ export function AddVideoDialog({
   const [permissionType, setPermissionType] = useState<PermissionType>("own_content");
   const [note, setNote] = useState("");
   const [language, setLanguage] = useState<SourceLanguage>(DEFAULT_LANGUAGE);
+  const [campaign, setCampaign] = useState<CampaignSummary | null>(null);
+  const [wmMode, setWmMode] = useState<WatermarkMode>("campaign");
+  const [wmSettings, setWmSettings] = useState<WatermarkSettings>(DEFAULT_WATERMARK);
+  const [wmFile, setWmFile] = useState<File | null>(null);
   const [touched, setTouched] = useState({ file: false, url: false, note: false });
   const [serverErrors, setServerErrors] = useState<Record<string, string>>({});
   const [generalError, setGeneralError] = useState<string | null>(null);
@@ -59,8 +69,9 @@ export function AddVideoDialog({
   const queryClient = useQueryClient();
 
   const uploading = submitting && mode === "upload";
-  const errors = validateAddVideo({ mode, file, url, note });
-  const valid = Object.keys(errors).length === 0;
+  const errors = validateAddVideo({ mode, file, url, note, hasCampaign: !!campaign });
+  const wmError = campaign && wmMode === "custom" ? watermarkSettingsError(wmSettings) : null;
+  const valid = Object.keys(errors).length === 0 && !wmError;
 
   // Warn before leaving the page while a transfer is running.
   useEffect(() => {
@@ -79,6 +90,10 @@ export function AddVideoDialog({
     setNote("");
     setPermissionType("own_content");
     setLanguage(DEFAULT_LANGUAGE);
+    setCampaign(null);
+    setWmMode("campaign");
+    setWmSettings(DEFAULT_WATERMARK);
+    setWmFile(null);
     setTouched({ file: false, url: false, note: false });
     setServerErrors({});
     setGeneralError(null);
@@ -98,6 +113,28 @@ export function AddVideoDialog({
       setTouched({ file: true, url: true, note: true });
     }
     setGeneralError(describeApiError(action, err));
+  }
+
+  /** Fields for the create request. Without a campaign the watermark fields are left out. */
+  function campaignFields() {
+    if (!campaign) return {};
+    return {
+      campaign_id: campaign.id,
+      watermark_mode: wmMode,
+      ...(wmMode === "custom" ? { watermark_settings: wmSettings } : {}),
+    };
+  }
+
+  /** A custom image is uploaded right after the video is created; a failure is not fatal. */
+  async function uploadCustomWatermark(sourceId: string) {
+    if (!campaign || wmMode !== "custom" || !wmFile) return;
+    try {
+      await uploadSourceWatermark(sourceId, wmFile);
+    } catch (err) {
+      toast.error(
+        `${describeApiError("Uploading the video's watermark", err)} The video was added; open it and upload the image again.`,
+      );
+    }
   }
 
   async function runUpload(sourceId: string) {
@@ -146,9 +183,11 @@ export function AddVideoDialog({
         const source = await createUrlSource({
           url: url.trim(),
           permission_type: permissionType,
-          permission_note: note.trim(),
+          permission_note: note.trim() || campaign?.name || "",
           language,
+          ...campaignFields(),
         });
+        await uploadCustomWatermark(source.id);
         await queryClient.invalidateQueries({ queryKey: sourceKeys.all });
         toast.success("Download queued.");
         close();
@@ -159,9 +198,11 @@ export function AddVideoDialog({
         filename: file!.name,
         size_bytes: file!.size,
         permission_type: permissionType,
-        permission_note: note.trim(),
+        permission_note: note.trim() || campaign?.name || "",
         language,
+        ...campaignFields(),
       });
+      await uploadCustomWatermark(created.source_id);
       await queryClient.invalidateQueries({ queryKey: sourceKeys.all });
       setSubmitting(false);
       await runUpload(created.source_id);
@@ -265,11 +306,31 @@ export function AddVideoDialog({
           </div>
         )}
 
+        <CampaignPicker
+          idPrefix="add-video-campaign"
+          value={campaign?.id ?? null}
+          disabled={locked}
+          onChange={setCampaign}
+        />
+        {campaign && (
+          <WatermarkModeFields
+            idPrefix="add-video"
+            mode={wmMode}
+            onModeChange={setWmMode}
+            settings={wmSettings}
+            onSettingsChange={setWmSettings}
+            file={wmFile}
+            onFileChange={setWmFile}
+            disabled={locked}
+          />
+        )}
+
         <PermissionFields
           type={permissionType}
           note={note}
           disabled={locked}
           error={noteError}
+          campaignName={campaign?.name ?? null}
           onTypeChange={setPermissionType}
           onNoteChange={setNote}
           onNoteBlur={() => setTouched((t) => ({ ...t, note: true }))}

@@ -68,6 +68,11 @@ export function VideoTable({ items }: { items: SourceSummary[] }) {
                 >
                   {sourceName(s)}
                 </Link>
+                {s.campaign_name && (
+                  <span className="text-muted-foreground block truncate text-xs">
+                    Campaign: {s.campaign_name}
+                  </span>
+                )}
               </td>
               <td className="px-2 py-2">{originLabel(s.origin)}</td>
               <td className="px-2 py-2">

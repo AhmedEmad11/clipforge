@@ -8,9 +8,11 @@ import { toast } from "sonner";
 
 import { CandidatesSection } from "@/components/candidates/candidates-section";
 import type { PlayRange } from "@/components/candidates/use-play-range";
+import { SourceCampaignCard } from "@/components/source/source-campaign-card";
 import { StageList } from "@/components/source/stage-list";
 import { TranscriptPanel } from "@/components/source/transcript-viewer";
 import { PERMISSION_LABELS, StatusBadge } from "@/components/videos/status-badge";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog } from "@/components/ui/dialog";
@@ -144,6 +146,11 @@ export function SourceView({ id }: { id: string }) {
             <h1 className="text-2xl font-semibold tracking-tight break-words">{name}</h1>
             <div className="flex flex-wrap items-center gap-2 text-sm">
               <StatusBadge status={s.status} />
+              {s.campaign_id && s.campaign_name && (
+                <Link href={`/campaigns/${s.campaign_id}`} className="hover:underline">
+                  <Badge variant="outline">Campaign: {s.campaign_name}</Badge>
+                </Link>
+              )}
               <span className="text-muted-foreground">
                 {s.origin === "upload" ? "Uploaded file" : s.origin === "inbox" ? "Inbox" : "From URL"}
               </span>
@@ -199,6 +206,11 @@ export function SourceView({ id }: { id: string }) {
           />
         </div>
       )}
+
+      <SourceCampaignCard
+        key={`${s.campaign_id}|${s.watermark_mode}|${JSON.stringify(s.custom_watermark)}`}
+        source={s}
+      />
 
       <CandidatesSection
         sourceId={s.id}
