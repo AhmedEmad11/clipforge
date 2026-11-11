@@ -120,6 +120,10 @@ class Settings(BaseSettings):
     hook_alternatives_timeout_s: int = 30 * 60  # a cold Gemma load alone takes 2-7 minutes
     hook_stale_s: int = 45 * 60  # a queued/running request older than this counts as lost
 
+    # Campaigns (FR-CMP-08): characters of campaign rules (written rules plus TXT and MD file
+    # text) that go into a detection prompt. About 4 characters per token.
+    campaign_rules_max_chars: int = 6000
+
     @property
     def platform_limits(self) -> dict[str, float]:
         return {

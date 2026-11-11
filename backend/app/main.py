@@ -4,7 +4,18 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app import __version__
-from app.api import candidates, clips, health, inbox, jobs, review, sources, system, transcript
+from app.api import (
+    campaigns,
+    candidates,
+    clips,
+    health,
+    inbox,
+    jobs,
+    review,
+    sources,
+    system,
+    transcript,
+)
 from app.api import settings as settings_api
 from app.api.errors import install_error_handlers
 from app.config import get_settings
@@ -24,6 +35,7 @@ def create_app() -> FastAPI:
     app.include_router(health.router, prefix="/api")
     app.include_router(jobs.router, prefix="/api")
     app.include_router(sources.router, prefix="/api")
+    app.include_router(campaigns.router, prefix="/api")
     app.include_router(transcript.router, prefix="/api")
     app.include_router(candidates.router, prefix="/api")
     # review first: /clips/download.zip must be matched before /clips/{clip_id}

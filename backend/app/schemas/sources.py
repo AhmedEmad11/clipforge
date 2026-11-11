@@ -12,6 +12,11 @@ from app.core.enums import (
     SourceStatus,
     StageStatus,
 )
+from app.schemas.campaigns import (
+    WatermarkModeT,
+    WatermarkOut,
+    WatermarkSettingsIn,
+)
 
 PermissionNote = Annotated[
     str,
@@ -21,12 +26,24 @@ PermissionNote = Annotated[
 
 class _PermissionIn(BaseModel):
     permission_type: PermissionType
-    permission_note: PermissionNote = Field(
-        description="Short note proving authorization, e.g. a campaign name or link (FR-SRC-03)."
+    permission_note: PermissionNote | None = Field(
+        default=None,
+        description="Short note proving authorization, e.g. a campaign name or link (FR-SRC-03). "
+        "Required, except that a video with a campaign defaults to the campaign name.",
     )
 
 
-class _LanguageIn(_PermissionIn):
+class _CampaignIn(_PermissionIn):
+    campaign_id: UUID | None = Field(default=None, description="Link the video to a campaign.")
+    watermark_mode: WatermarkModeT | None = Field(
+        default=None, description="campaign (default), custom (upload an image next) or none."
+    )
+    watermark_settings: WatermarkSettingsIn | None = Field(
+        default=None, description="Settings for a custom watermark."
+    )
+
+
+class _LanguageIn(_CampaignIn):
     language: SourceLanguage | None = Field(
         default=None,
         description="Spoken language, en or ar. Omitted: the default_language setting (FR-TRN-06).",
@@ -49,6 +66,18 @@ class UrlSourceCreate(_LanguageIn):
     @classmethod
     def _strip(cls, value: str) -> str:
         return value.strip()
+
+
+class SourcePatch(BaseModel):
+    """Change the campaign or watermark of a video (FR-CMP-04, FR-CMP-06). Fields left out are
+    unchanged; `campaign_id` of null removes the campaign. Existing clips are not re-rendered."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    campaign_id: UUID | None = None
+    watermark_mode: WatermarkModeT | None = None
+    watermark_settings: WatermarkSettingsIn | None = None
+    permission_note: PermissionNote | None = None
 
 
 class UploadState(BaseModel):
@@ -81,6 +110,9 @@ class SourceSummary(BaseModel):
     status: SourceStatus
     permission_type: PermissionType
     language: SourceLanguage
+    campaign_id: UUID | None
+    campaign_name: str | None
+    watermark_mode: WatermarkModeT
     size_bytes: int | None
     duration_s: float | None
     width: int | None
@@ -97,6 +129,9 @@ class SourceSummary(BaseModel):
 
 class SourceDetail(SourceSummary):
     permission_note: str
+    custom_watermark: WatermarkOut = Field(
+        description="The video's own watermark, used when watermark_mode is custom."
+    )
     file_path: str | None
     fps: float | None
     video_codec: str | None

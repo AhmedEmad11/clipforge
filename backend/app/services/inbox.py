@@ -35,6 +35,7 @@ from app.pipeline.registry import ENTRY_STAGES, StageRegistry
 from app.pipeline.runner import RunnerDeps, enqueue_stage
 from app.schemas.inbox import InboxImport, InboxItem, InboxItemStatus, InboxList
 from app.schemas.sources import SourceDetail
+from app.services.campaigns import get_or_create_by_name
 from app.services.errors import ConflictError, InvalidRequestError, NotFoundError
 from app.services.sources import SourceService
 
@@ -200,7 +201,12 @@ class InboxService:
 
     # ---- shared import ---------------------------------------------------
     def _import(
-        self, src: Path, permission_type: str, permission_note: str, language: SourceLanguage
+        self,
+        src: Path,
+        permission_type: str,
+        permission_note: str,
+        language: SourceLanguage,
+        campaign_name: str | None = None,
     ) -> Source:
         name = src.name
         ext = posixpath.splitext(name)[1].lower()
@@ -212,8 +218,10 @@ class InboxService:
             self.storage.delete_source(source_id)
             raise NotFoundError("That file is no longer in the inbox. Reload the list.") from exc
         try:
+            campaign = get_or_create_by_name(self.session, campaign_name) if campaign_name else None
             source = Source(
                 id=source_id,
+                campaign_id=campaign.id if campaign else None,
                 origin=SourceOrigin.INBOX,
                 original_filename=name,
                 file_path=self.storage.relative(dest),
@@ -261,6 +269,7 @@ class InboxService:
                     c.permission_type,
                     c.permission_note,
                     c.language or self.settings.default_language,
+                    c.campaign_name,
                 )
                 imported += 1
             except (FileNotFoundError, NotFoundError):

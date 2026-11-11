@@ -1,5 +1,6 @@
 """Use-cases for sources: upload, URL ingest, listing, retry, delete (FR-SRC-01..06)."""
 
+import contextlib
 import os
 from dataclasses import dataclass
 from pathlib import Path
@@ -11,6 +12,7 @@ from sqlalchemy.orm import Session
 from app.adapters.network import validate_public_url
 from app.adapters.storage import StorageBackend
 from app.config import Settings
+from app.core import campaigns as cr
 from app.core.enums import SourceLanguage, SourceOrigin, SourceStatus, StageStatus
 from app.core.uploads import (
     OffsetMismatchError,
@@ -21,13 +23,16 @@ from app.core.uploads import (
     validate_total_size,
 )
 from app.core.urls import UrlError
+from app.models.campaign import Campaign
 from app.models.source import Source
 from app.models.stage_run import StageRun
 from app.pipeline.registry import ENTRY_STAGES, StageRegistry
 from app.pipeline.runner import RunnerDeps, enqueue_stage
 from app.queue import discard_rq_job, rq_job_is_alive
+from app.schemas.campaigns import WatermarkOut, WatermarkSettingsIn, WatermarkSettingsOut
 from app.schemas.sources import (
     SourceDetail,
+    SourcePatch,
     SourceSummary,
     StageRunOut,
     UploadCreate,
@@ -37,6 +42,9 @@ from app.schemas.sources import (
 from app.services.errors import ConflictError, InvalidRequestError, NotFoundError
 
 TRANSCRIBE_STAGE = "transcribe"
+
+
+_NewSource = UploadCreate | UrlSourceCreate
 
 
 @dataclass
@@ -74,6 +82,142 @@ class SourceService:
             chunk_bytes=self.settings.upload_chunk_bytes,
         )
 
+    # ---- campaign link (FR-CMP-04, FR-CMP-06) -----------------------------
+    def _campaign(self, campaign_id: UUID) -> Campaign:
+        campaign = self.session.get(Campaign, campaign_id)
+        if campaign is None:
+            raise InvalidRequestError(
+                "That campaign does not exist. Reload the campaign list and pick one."
+            )
+        return campaign
+
+    def _new_campaign_fields(self, body: _NewSource) -> dict[str, object]:
+        """Campaign, note and watermark fields shared by upload and URL creation."""
+        campaign = self._campaign(body.campaign_id) if body.campaign_id else None
+        note = body.permission_note or (campaign.name if campaign else None)
+        if note is None:
+            raise InvalidRequestError(
+                "A permission note is required. Say where you got the right to use this video."
+            )
+        mode = body.watermark_mode or "campaign"
+        fields: dict[str, object] = {
+            "campaign_id": campaign.id if campaign else None,
+            "permission_note": note,
+            "watermark_mode": mode,
+        }
+        if body.watermark_settings is not None:
+            fields["custom_watermark_settings"] = self._merge_settings(
+                None, body.watermark_settings
+            )
+        return fields
+
+    @staticmethod
+    def _merge_settings(
+        current: dict[str, object] | None, patch: WatermarkSettingsIn
+    ) -> dict[str, object]:
+        base = cr.WatermarkSettings()
+        cur = current or {}
+        merged = cr.WatermarkSettings(
+            position=patch.position or str(cur.get("position", base.position)),
+            width_pct=patch.width_pct
+            if patch.width_pct is not None
+            else float(cur.get("width_pct", base.width_pct)),  # type: ignore[arg-type]
+            opacity=patch.opacity
+            if patch.opacity is not None
+            else float(cur.get("opacity", base.opacity)),  # type: ignore[arg-type]
+            margin_px=patch.margin_px
+            if patch.margin_px is not None
+            else int(cur.get("margin_px", base.margin_px)),  # type: ignore[call-overload]
+        )
+        try:
+            merged.validate()
+        except cr.CampaignError as exc:
+            raise InvalidRequestError(str(exc)) from exc
+        return {
+            "position": merged.position,
+            "width_pct": merged.width_pct,
+            "opacity": merged.opacity,
+            "margin_px": merged.margin_px,
+        }
+
+    def update_source(self, source_id: UUID, body: SourcePatch) -> SourceDetail:
+        source = self._get(source_id)
+        sent = body.model_fields_set
+        if "campaign_id" in sent:
+            source.campaign_id = self._campaign(body.campaign_id).id if body.campaign_id else None
+        if "watermark_mode" in sent and body.watermark_mode is not None:
+            source.watermark_mode = body.watermark_mode
+        if "watermark_settings" in sent and body.watermark_settings is not None:
+            source.custom_watermark_settings = self._merge_settings(
+                source.custom_watermark_settings, body.watermark_settings
+            )
+        if "permission_note" in sent and body.permission_note is not None:
+            source.permission_note = body.permission_note
+        self.session.commit()
+        return self.get_detail(source_id)
+
+    def set_custom_watermark(self, source_id: UUID, filename: str, data: bytes) -> SourceDetail:
+        source = self._get(source_id)
+        try:
+            name, ext = validate_filename(filename, cr.WATERMARK_EXTENSIONS)
+            cr.validate_size(len(data), cr.MAX_WATERMARK_BYTES, "watermark image")
+            cr.check_file_signature(ext, data)
+        except (UploadError, cr.CampaignError) as exc:
+            raise InvalidRequestError(str(exc)) from exc
+        path = self.storage.ensure_source_dir(source_id) / f"watermark{ext}"
+        old = source.custom_watermark_path
+        self.storage.atomic_write_bytes(path, data)
+        source.custom_watermark_path = self.storage.relative(path)
+        source.custom_watermark_filename = name
+        source.watermark_mode = "custom"
+        self.session.commit()
+        if old and old != source.custom_watermark_path:
+            with contextlib.suppress(OSError, ValueError):
+                self.storage.resolve(old).unlink()
+        return self.get_detail(source_id)
+
+    def delete_custom_watermark(self, source_id: UUID) -> SourceDetail:
+        source = self._get(source_id)
+        old = source.custom_watermark_path
+        source.custom_watermark_path = None
+        source.custom_watermark_filename = None
+        if source.watermark_mode == "custom":
+            source.watermark_mode = "campaign"
+        self.session.commit()
+        if old:
+            with contextlib.suppress(OSError, ValueError):
+                self.storage.resolve(old).unlink()
+        return self.get_detail(source_id)
+
+    def custom_watermark_file(self, source_id: UUID) -> tuple[Path, str]:
+        source = self._get(source_id)
+        if not source.custom_watermark_path:
+            raise NotFoundError("This video has no watermark of its own. Upload one first.")
+        try:
+            path = self.storage.resolve(source.custom_watermark_path)
+        except ValueError as exc:
+            raise NotFoundError("The watermark file is missing. Upload it again.") from exc
+        if not path.is_file():
+            raise NotFoundError("The watermark file is missing. Upload it again.")
+        return path, cr.content_type_for(path.suffix)
+
+    def _custom_watermark_out(self, source: Source) -> WatermarkOut:
+        s = source.custom_watermark_settings or {}
+        base = WatermarkSettingsOut()
+        return WatermarkOut(
+            present=source.custom_watermark_path is not None,
+            filename=source.custom_watermark_filename,
+            url=f"/api/sources/{source.id}/watermark/image"
+            if source.custom_watermark_path
+            else None,
+            settings=WatermarkSettingsOut(
+                position=s.get("position", base.position),
+                width_pct=s.get("width_pct", base.width_pct),
+                opacity=s.get("opacity", base.opacity),
+                margin_px=s.get("margin_px", base.margin_px),
+            ),
+        )
+
     # ---- creation ------------------------------------------------------
     def create_upload(self, body: UploadCreate) -> UploadState:
         try:
@@ -86,9 +230,9 @@ class SourceService:
             original_filename=name,
             size_bytes=body.size_bytes,
             permission_type=body.permission_type,
-            permission_note=body.permission_note,
             language=body.language or self.settings.default_language,
             status=SourceStatus.UPLOADING,
+            **self._new_campaign_fields(body),
         )
         self.session.add(source)
         self.session.commit()
@@ -106,9 +250,9 @@ class SourceService:
             origin=SourceOrigin.URL,
             url=url,
             permission_type=body.permission_type,
-            permission_note=body.permission_note,
             language=body.language or self.settings.default_language,
             status=SourceStatus.DOWNLOADING,
+            **self._new_campaign_fields(body),
         )
         self.session.add(source)
         self.session.commit()
@@ -174,7 +318,9 @@ class SourceService:
     def _ordered_runs(self, runs: list[StageRun]) -> list[StageRun]:
         return sorted(runs, key=lambda r: self.registry.order_index(r.stage))
 
-    def _summary_fields(self, source: Source, runs: list[StageRun]) -> dict[str, object]:
+    def _summary_fields(
+        self, source: Source, runs: list[StageRun], campaign_name: str | None = None
+    ) -> dict[str, object]:
         current: StageRun | None = None
         ordered = self._ordered_runs(runs)
         for run in ordered:
@@ -191,6 +337,9 @@ class SourceService:
             "status": source.status,
             "permission_type": source.permission_type,
             "language": source.language,
+            "campaign_id": source.campaign_id,
+            "campaign_name": campaign_name,
+            "watermark_mode": source.watermark_mode,
             "size_bytes": source.size_bytes,
             "duration_s": source.duration_s,
             "width": source.width,
@@ -204,9 +353,16 @@ class SourceService:
         }
 
     def list_sources(self) -> list[SourceSummary]:
-        sources = self.session.execute(select(Source).order_by(Source.created_at.desc())).scalars()
+        sources = list(
+            self.session.execute(select(Source).order_by(Source.created_at.desc())).scalars()
+        )
+        names = {row[0]: row[1] for row in self.session.execute(select(Campaign.id, Campaign.name))}
         return [
-            SourceSummary.model_validate(self._summary_fields(s, list(s.stage_runs)))
+            SourceSummary.model_validate(
+                self._summary_fields(
+                    s, list(s.stage_runs), names.get(s.campaign_id) if s.campaign_id else None
+                )
+            )
             for s in sources
         ]
 
@@ -216,9 +372,11 @@ class SourceService:
         runs = list(source.stage_runs)
         for run in runs:
             self.session.refresh(run)
-        fields = self._summary_fields(source, runs)
+        campaign = self.session.get(Campaign, source.campaign_id) if source.campaign_id else None
+        fields = self._summary_fields(source, runs, campaign.name if campaign else None)
         fields.update(
             permission_note=source.permission_note,
+            custom_watermark=self._custom_watermark_out(source),
             file_path=source.file_path,
             fps=source.fps,
             video_codec=source.video_codec,

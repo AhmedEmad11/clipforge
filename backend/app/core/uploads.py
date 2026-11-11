@@ -19,15 +19,18 @@ class OffsetMismatchError(UploadError):
         self.offset = offset
 
 
-def validate_filename(filename: str) -> tuple[str, str]:
-    """Return (safe_name, lowercase_extension) or raise UploadError."""
+def validate_filename(
+    filename: str, allowed: frozenset[str] = ALLOWED_EXTENSIONS
+) -> tuple[str, str]:
+    """Return (safe_name, lowercase_extension) or raise UploadError. `allowed` defaults to the
+    video types; campaign files pass their own set (FR-CMP-02)."""
     name = posixpath.basename(filename.replace("\\", "/")).strip()
     if not name:
         raise UploadError("Filename is empty")
     ext = posixpath.splitext(name)[1].lower()
-    if ext not in ALLOWED_EXTENSIONS:
-        allowed = ", ".join(sorted(ALLOWED_EXTENSIONS))
-        raise UploadError(f"Unsupported file type '{ext or name}'. Allowed: {allowed}")
+    if ext not in allowed:
+        listing = ", ".join(sorted(allowed))
+        raise UploadError(f"Unsupported file type '{ext or name}'. Allowed: {listing}")
     return name, ext
 
 

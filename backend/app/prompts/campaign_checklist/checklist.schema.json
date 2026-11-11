@@ -1,0 +1,100 @@
+{
+  "$defs": {
+    "ManualCheckItem": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "description": "Stable key (lower-case letters, digits, - and _).",
+          "maxLength": 40,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "label": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Label",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "label"
+      ],
+      "title": "ManualCheckItem",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "What a clip of the campaign is checked against (FR-CMP-03). Every field is optional.",
+  "properties": {
+    "min_s": {
+      "anyOf": [
+        {
+          "exclusiveMinimum": 0,
+          "maximum": 3600,
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Shortest clip, seconds.",
+      "title": "Min S"
+    },
+    "max_s": {
+      "anyOf": [
+        {
+          "exclusiveMinimum": 0,
+          "maximum": 3600,
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Longest clip, seconds.",
+      "title": "Max S"
+    },
+    "watermark_required": {
+      "default": false,
+      "title": "Watermark Required",
+      "type": "boolean"
+    },
+    "captions_required": {
+      "default": false,
+      "title": "Captions Required",
+      "type": "boolean"
+    },
+    "banned_phrases": {
+      "items": {
+        "maxLength": 100,
+        "minLength": 1,
+        "type": "string"
+      },
+      "maxItems": 200,
+      "title": "Banned Phrases",
+      "type": "array"
+    },
+    "manual_checks": {
+      "items": {
+        "$ref": "#/$defs/ManualCheckItem"
+      },
+      "maxItems": 50,
+      "title": "Manual Checks",
+      "type": "array"
+    }
+  },
+  "title": "CampaignChecklist",
+  "type": "object",
+  "required": [
+    "min_s",
+    "max_s",
+    "watermark_required",
+    "captions_required",
+    "banned_phrases",
+    "manual_checks"
+  ]
+}

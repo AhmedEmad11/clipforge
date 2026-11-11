@@ -4,6 +4,7 @@ import posixpath
 from dataclasses import dataclass
 from enum import StrEnum
 
+from app.core.campaigns import CAMPAIGN_NAME_MAX_LENGTH
 from app.core.enums import PERMISSION_NOTE_MAX_LENGTH, PermissionType, SourceLanguage
 from app.core.uploads import ALLOWED_EXTENSIONS
 
@@ -26,6 +27,8 @@ class InboxClassification:
     permission_note: str | None = None
     reason: str | None = None
     language: SourceLanguage | None = None  # None: the caller applies default_language
+    # inbox/campaign/<name>/...: the campaign this video links to (FR-CMP-04), created if missing.
+    campaign_name: str | None = None
 
 
 def language_from_folder(name: str) -> SourceLanguage | None:
@@ -82,7 +85,15 @@ def classify(relative_path: str) -> InboxClassification:
                 else PermissionType.OTHER
             )
             language = language_from_folder(parts[2]) if len(parts) >= 4 else None
-            return InboxClassification(InboxKind.AUTO, ptype, note, language=language)
+            return InboxClassification(
+                InboxKind.AUTO,
+                ptype,
+                note,
+                language=language,
+                campaign_name=" ".join(note.split())[:CAMPAIGN_NAME_MAX_LENGTH]
+                if top == "campaign"
+                else None,
+            )
     return InboxClassification(
         InboxKind.NEEDS_PERMISSION,
         reason="Not in own/, campaign/<name>/ or other/<note>/. Set a permission to import it.",
@@ -122,7 +133,8 @@ Drop video files (mp4, mov, mkv, webm) into the folders below. ClipForge imports
 once they stop growing, and MOVES them into its own storage, so this folder empties itself.
 
   own/               your own videos
-  campaign/<name>/   videos you have permission to use for a campaign or creator <name>
+  campaign/<name>/   videos for the campaign <name>: they link to the campaign of that name,
+                     which ClipForge creates (active, no rules) if it does not exist yet
   other/<note>/      anything else, with a short note as the folder name
 
 Language: ClipForge supports Arabic and English. Put the video in an ar/ or en/ folder

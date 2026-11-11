@@ -39,6 +39,11 @@ ACTION_WORDS = (
     "call ",
     "enter",
     "complete",
+    "upload",
+    "ask ",
+    "paste",
+    "tick",
+    "set ",
 )
 
 

@@ -91,6 +91,13 @@ class LocalStorage:
     def delete_source(self, source_id: UUID) -> None:
         shutil.rmtree(self.source_dir(source_id), ignore_errors=True)
 
+    def campaign_dir(self, campaign_id: UUID) -> Path:
+        """Rules files and the watermark of a campaign: campaigns/{id}/ (FR-CMP-12)."""
+        return self.root / "campaigns" / str(campaign_id)
+
+    def delete_campaign(self, campaign_id: UUID) -> None:
+        shutil.rmtree(self.campaign_dir(campaign_id), ignore_errors=True)
+
     def disk_usage(self, source_id: UUID) -> int:
         total = 0
         for dirpath, _dirs, files in os.walk(self.source_dir(source_id)):

@@ -15,6 +15,9 @@ SCHEMA_FILE = PROMPTS_DIR / "candidates.schema.json"
 HOOKS_DIR = Path(__file__).parent / "hooks"
 HOOKS_PROMPT_VERSION = "hooks-v2"  # hooks/v2.txt
 HOOKS_SCHEMA_FILE = HOOKS_DIR / "hooks.schema.json"
+CHECKLIST_DIR = Path(__file__).parent / "campaign_checklist"
+CHECKLIST_PROMPT_VERSION = "campaign-checklist-v1"  # campaign_checklist/v1.txt
+CHECKLIST_SCHEMA_FILE = CHECKLIST_DIR / "checklist.schema.json"
 _PLACEHOLDER = re.compile(r"\{\{(\w+)\}\}")
 
 
@@ -42,6 +45,16 @@ def load_hooks_schema() -> dict[str, Any]:
     data = json.loads(HOOKS_SCHEMA_FILE.read_text(encoding="utf-8"))
     assert isinstance(data, dict)  # noqa: S101
     return data
+
+
+def load_checklist_schema() -> dict[str, Any]:
+    data = json.loads(CHECKLIST_SCHEMA_FILE.read_text(encoding="utf-8"))
+    assert isinstance(data, dict)  # noqa: S101
+    return data
+
+
+def render_checklist_prompt(*, rules: str) -> str:
+    return render((CHECKLIST_DIR / "v1.txt").read_text(encoding="utf-8"), {"rules": rules})
 
 
 def render_hooks_prompt(

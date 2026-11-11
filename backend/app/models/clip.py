@@ -113,6 +113,16 @@ class ClipVersion(Base):
     warnings: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, nullable=False, default=list)
     render_seconds: Mapped[float | None] = mapped_column(Float)
 
+    # Campaign data (FR-CMP-07, FR-CMP-09, FR-CMP-10). All null for videos without a campaign.
+    # {"path", "filename", "origin", "position", "width_pct", "opacity", "margin_px"}: the
+    # watermark this version was rendered with, or null when it has none.
+    watermark: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    # {"evaluated_at", "passed", "results": [{"rule", "label", "ok", "reason"}]}
+    rule_results: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    manual_checks: Mapped[dict[str, Any] | None] = mapped_column(JSONB)  # {check id: bool}
+    # Why the owner kept the clip although a check failed; stays on the version for the Log.
+    rules_override_reason: Mapped[str | None] = mapped_column(Text)
+
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utcnow, nullable=False
     )
