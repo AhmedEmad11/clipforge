@@ -2,12 +2,13 @@
 
 | Field | Value |
 |---|---|
-| Version | 0.11 |
+| Version | 0.12 |
 | Owner | Ahmed Emad Mahfouz |
 | Status | Approved scope (2026-11-07) |
 | Related docs | `PLAN.md`, `AGENTS.md` |
 
 **Changelog**
+- 0.12 (2026-11-11): Campaigns come back in a narrow form (§4.8, FR-CMP-01..12): a campaign holds rules (free text plus attached files), an editable rules checklist that Gemma can draft, and one image watermark that is always visible in its clips and can be overridden per video. Sources link to a campaign from the inbox `campaign/<name>/` folder or the import form. Campaign rules feed highlight detection (prompts highlights-v3 and claude-bundle-v3) and its length limits. Every rendered clip of a campaign source is checked against the checklist, and a failed check blocks Keep until the owner overrides it with a reason. Earnings, payouts and campaign totals stay in §8. Campaign links are stored, never fetched, and nothing is submitted automatically.
 - 0.11 (2026-11-08): Owner feedback on the first real clips. FR-HLT-02/03: clips snap to whole sentences (from Whisper's punctuation, not its segments) and never end while the speaker is mid-sentence; a clip may run up to `clip_overrun_s` (default 10 s) past the maximum to let the last sentence finish. FR-RND-06: the on-screen headline is the clip's subject (its title), not its first sentence. Prompts are now highlights-v2, claude-bundle-v2 and hooks-v2. Whisper gets a punctuated style hint (setting `whisper_style_hint`) so transcripts keep full stops for sentence snapping.
 - 0.10 (2026-11-08): Phase 6 backend (ADR 0010). FR-SET-01 detailed: settings are stored in the database over the environment defaults, validated, resettable, and read when a job starts. NFR-R3 detailed: per-source disk breakdown, cleanup of the extracted audio and (optionally) old render versions, refused while work is queued or running; a missing `audio.wav` is re-extracted automatically. Added a system status endpoint and backup/restore scripts. Measured performance is recorded in `PERFORMANCE.md`.
 - 0.9 (2026-11-08): Phase 5 backend (ADR 0009). FR-REV-09 clarified: a clip that is `posted` keeps its file in the output folder (only `to_review` and `rejected` clips have none). Clip times are stored to the millisecond and clips shorter than 1 s are refused (FR-REV-03).
@@ -98,9 +99,11 @@ Source (upload / URL)
   → Transcribe (faster-whisper)     → segments + word timestamps
   → [optional] Diarize              → speaker turns
   → Detect highlights (Gemma)       → scored candidates
+      (a campaign source adds its rules and length limits to the prompt)
       [optional, any time after transcription: Claude import
        → re-runs merge/dedup and renders the new candidates]
-  → Auto-render clips: cut → reframe 9:16 → captions → hook overlay → export
+  → Auto-render clips: cut → reframe 9:16 → captions → hook overlay → campaign watermark → export
+  → Campaign rule checks (campaign sources only)
   → Owner reviews (keep / reject / re-cut)
   → Owner downloads, posts manually, enters links in the log
 ```
@@ -207,19 +210,40 @@ Review happens after rendering. Statuses: `to_review`, `kept`, `rejected`, `post
 |---|---|---|
 | FR-SET-01 | Settings cover the Ollama URL and model, the Whisper model, CPU model and device, default language, default clip length (min and max), candidate count (1 to 50), scoring weights (including the agreement bonus and overlap threshold), caption style presets (which ones the auto-variation cycles through), default layout, hook duration and auto-render. Values are validated (weights at least 0 and not all zero, min below max, http(s) URL, non-empty model names), stored in the database over the environment defaults, can be reset one by one or all, and take effect when the next job starts. Changing the Whisper model does not download anything; the UI warns when the chosen model is not cached and the download happens on the next transcription. | M |
 
+### 4.8 Campaigns (FR-CMP)
+
+A campaign is a reusable profile for videos the owner clips under one brief (for example a campaign on a clipping website). It holds the brief's rules and the watermark its clips must carry. Submitting to the campaign's website stays manual (NFR-C2).
+
+| ID | Requirement | Priority |
+|---|---|---|
+| FR-CMP-01 | **Campaign entity:** name (unique, case-insensitive), optional link (http or https; stored and shown, **never fetched**), optional deadline, status (`active`/`ended`), notes, and free-text rules. Create, edit, list and view. A campaign with linked videos cannot be deleted; the owner sets it to `ended` instead. | M |
+| FR-CMP-02 | **Rules files:** the owner attaches any number of files to a campaign (PDF, TXT, MD, PNG, JPG, WEBP; up to 20 MB each). They are stored with the campaign and can be viewed, downloaded and removed. Text is extracted from TXT, MD and PDF files for FR-CMP-03 and FR-CMP-08; images are kept for reference only. | M |
+| FR-CMP-03 | **Rules checklist:** each campaign has an editable checklist: minimum and maximum clip length, watermark required, captions required, banned words or phrases, and free-form manual checks (items the owner ticks per clip). The owner can ask Gemma to **draft** the checklist from the rules text and extracted file text; the draft is validated against a JSON schema and only saved when the owner confirms it. The rules have no fixed format, so every field can be left empty. | M |
+| FR-CMP-04 | **Linking videos:** a source has an optional campaign. A video dropped in `inbox/campaign/<name>/` links to the campaign of that name, which is created (active, empty rules) if it does not exist. The upload and URL forms have a campaign picker, and the video page can change it. The permission note (FR-SRC-03) stays required and defaults to the campaign name. | M |
+| FR-CMP-05 | **Watermark:** a campaign has at most one watermark image (PNG or WEBP with transparency, or JPG; up to 5 MB) with a position (`top_left`, `top_center`, `top_right`, `bottom_left`, `bottom_center`, `bottom_right`), a width as a percentage of the frame width (default 20%), opacity (default 0.85) and a margin in pixels (default 40). It is burned into **every frame** of the clip, above the captions and headline. The campaign page shows a preview on a sample 9:16 frame. | M |
+| FR-CMP-06 | **Per-video override:** a source can use the campaign watermark (default), its own watermark image and settings, or none. | M |
+| FR-CMP-07 | Each clip version records the watermark image and settings it was rendered with. Changing a watermark does not re-render existing clips; the next re-cut uses the current one. | M |
+| FR-CMP-08 | **Rules feed detection:** for a campaign source, highlight detection adds the campaign rules (text plus extracted file text, trimmed to a token budget) to the Gemma prompt and the Claude bundle, and uses the checklist's length limits in place of the default clip length. The sentence overrun (FR-HLT-03) never goes past the campaign maximum. | M |
+| FR-CMP-09 | **Rule checks:** every rendered version of a campaign source's clip is checked against the checklist: length within limits, watermark present when required, captions present when required, no banned word in the spoken words, captions or headline, and every manual check ticked. Results (pass or fail with a reason per rule) are stored on the version and shown in Review. | M |
+| FR-CMP-10 | **Failed checks block Keep:** Keep (button and shortcut) is refused while any check fails. The owner can override with a required reason; the override and reason are stored on the version and shown in the Log. A re-cut runs the checks again. | M |
+| FR-CMP-11 | Review and Log show each clip's campaign and can filter by campaign. Review shows the campaign rules and files in a side panel. | M |
+| FR-CMP-12 | Campaign files and watermarks live under the media folder and are included in backups. | M |
+
 ---
 
 ## 5. Data model (logical)
 
 | Entity | Key fields |
 |---|---|
-| `Source` | id, origin (`upload`/`url`), url, file_path, permission_type, permission_note, duration_s, width, height, fps, language, status |
+| `Source` | id, origin (`upload`/`url`), url, file_path, permission_type, permission_note, duration_s, width, height, fps, language, status, campaign_id (nullable), watermark_mode (`campaign`/`custom`/`none`), custom watermark path and settings |
+| `Campaign` | id, name, link, deadline, status (`active`/`ended`), notes, rules_text, checklist (JSON), watermark path and settings |
+| `CampaignFile` | id, campaign_id, filename, content_type, size, path, extracted_text |
 | `StageRun` | id, source_id, stage, status, attempts, started_at, finished_at, error, output_ref |
 | `TranscriptSegment` | id, source_id, idx, start_s, end_s, text, speaker |
 | `TranscriptWord` | id, segment_id, idx, start_s, end_s, text, prob |
 | `Candidate` | id, source_id, start_s, end_s, title, reason, hook_text, origin (`gemma`/`claude_import`/`manual`), model, prompt_version, llm_score, signal_score, score, agreement (bool) |
 | `Clip` | id, source_id, candidate_id (nullable), status (`to_review`/`kept`/`rejected`/`posted`), reject_reason (Phase 5), notes |
-| `ClipVersion` | id, clip_id, version, start_s, end_s, layout (`auto_crop`/`fit_blur`/`split`), caption_style, hook_text, caption_overrides, thumbnail_time_s, render_status (`queued`/`running`/`done`/`failed`), progress, error, output_path, thumbnail_path, width, height, fps, duration_s, warnings, render_seconds |
+| `ClipVersion` | id, clip_id, version, start_s, end_s, layout (`auto_crop`/`fit_blur`/`split`), caption_style, hook_text, caption_overrides, thumbnail_time_s, render_status (`queued`/`running`/`done`/`failed`), progress, error, output_path, thumbnail_path, width, height, fps, duration_s, warnings, render_seconds, watermark (snapshot), rule_results (JSON), manual_checks (JSON), rules_override_reason |
 | `PostLink` | id, clip_id, platform (`tiktok`/`youtube_shorts`/`instagram_reels`/`other`), url, posted_at, created_at |
 
 All tables have `created_at` and `updated_at`. Times are stored in UTC.
@@ -277,7 +301,7 @@ All tables have `created_at` and `updated_at`. Times are stored in UTC.
 ---
 
 ## 8. Possible later (not MVP)
-- Campaigns: entity, CRUD, rules parsing, totals.
+- Campaign totals, earnings per campaign, and video or animated watermarks (the rest of campaigns is FR-CMP).
 - CPM and earnings estimates.
 - Payouts and estimate-versus-actual.
 - View snapshots.
@@ -313,6 +337,7 @@ All tables have `created_at` and `updated_at`. Times are stored in UTC.
 | Arabic captions | Arabic sources get Arabic RTL captions with an Arabic font (FR-RND-12) | 2026-11-07 |
 | MVP language focus | English only. Arabic transcripts from `large-v3-turbo` were unusable on a real clip; Arabic quality, prompts and captions are deferred to §8. Already-built language plumbing stays | 2026-11-08 |
 | Face detector | UltraFace RFB-320 ONNX (MIT) behind a `FaceDetector` port, instead of MediaPipe: MediaPipe needs several hundred MB of downloads on a metered connection, and onnxruntime and numpy already ship in the worker-gpu image (ADR 0008) | 2026-11-08 |
+| Campaigns | Back in scope without earnings: rules (text + files), checklist, one always-visible image watermark per campaign overridable per video; failed checks block Keep until overridden with a reason; rules feed detection; changing a watermark does not re-render old clips (§4.8) | 2026-11-11 |
 | Folders | Inbox with permission subfolders, move on import, output folder for kept clips; upload and URL kept | 2026-11-07 |
 
 **Still open:** none.

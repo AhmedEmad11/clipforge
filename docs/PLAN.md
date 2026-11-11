@@ -127,13 +127,26 @@ Build in this order, with a test clip after each step:
 
 ---
 
+## Phase 7 — Campaigns (≈ 4–5 days)
+
+Added by the owner on 2026-11-11 (SRS 0.12, §4.8).
+
+- **7a Backend model and API:** `Campaign` and `CampaignFile` tables, `Source.campaign_id` and watermark override, version snapshot and rule-result columns (one migration). Campaign CRUD, file upload/download/delete with text extraction, watermark upload and settings, source linking, inbox `campaign/<name>/` auto-link (FR-CMP-01..06, FR-CMP-12).
+- **7b Checklist and checks:** checklist JSON schema, pure rule evaluation in `core/campaign_rules.py`, Gemma checklist draft (prompt `campaign-checklist-v1`), checks after each render, Keep blocked until checked or overridden with a reason (FR-CMP-03, FR-CMP-09, FR-CMP-10).
+- **7c Rendering and detection:** watermark overlay in the render filter graph with a snapshot per version; campaign rules and length limits in highlights-v3 and claude-bundle-v3 (FR-CMP-05, FR-CMP-07, FR-CMP-08).
+- **7d Frontend:** `/campaigns` list and detail (rules, files, checklist with draft, watermark with preview), campaign picker on import and the video page, Review rules panel with check results, manual-check ticks and override dialog, campaign filters in Review and Log (FR-CMP-11).
+
+**Exit criteria:** with a real campaign that has a rules file and a watermark, a video dropped in `inbox/campaign/<name>/en/` produces clips within the campaign's length limits that carry the watermark on every frame. A clip that breaks a rule cannot be kept until it is overridden with a reason, and `make lint test` passes.
+
+---
+
 ## Later phases
 
 See `SRS.md` §8 for the "Possible later" list. None of it is scheduled.
 
 | Phase | Scope |
 |---|---|
-| 7+ | Pick from SRS §8 after the MVP is used for a few weeks. |
+| 8+ | Pick from SRS §8 after the MVP is used for a few weeks. |
 
 ---
 
