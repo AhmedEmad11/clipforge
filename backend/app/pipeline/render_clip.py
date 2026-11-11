@@ -23,6 +23,7 @@ from app.core.render_plan import (
     output_fps,
     platform_warnings,
 )
+from app.core.watermark import WatermarkOverlay
 from app.pipeline.errors import StageError
 
 ASSETS_DIR = Path(__file__).resolve().parents[1] / "assets"
@@ -54,6 +55,12 @@ class RenderJob:
     workdir: Path
     out_video: Path
     out_thumbnail: Path
+    # Campaign watermark (FR-CMP-05): the image on disk, how to place it, and what the version
+    # records (FR-CMP-07). None: no watermark.
+    watermark_path: Path | None = None
+    watermark: WatermarkOverlay | None = None
+    watermark_snapshot: dict[str, Any] | None = None
+    notes: tuple[dict[str, Any], ...] = ()  # extra notes for the version's warnings
 
 
 @dataclass
@@ -286,7 +293,8 @@ def render_clip(
             )
         report(_FACE_SHARE + _AUDIO_SHARE)
 
-        graph = vr.build_filter_complex(plan.graph, FONTS_DIR)
+        use_watermark = job.watermark if job.watermark_path is not None else None
+        graph = vr.build_filter_complex(plan.graph, FONTS_DIR, watermark=use_watermark)
         args = vr.build_render_args(
             job.source_path,
             job.out_video,
@@ -300,6 +308,7 @@ def render_clip(
                 settings.render_audio_bitrate,
                 settings.render_threads,
             ),
+            watermark_path=job.watermark_path if use_watermark is not None else None,
         )
         base = _FACE_SHARE + _AUDIO_SHARE
         last = [0.0, 0.0]

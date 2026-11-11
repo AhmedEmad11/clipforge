@@ -8,6 +8,7 @@ The face detector is a fake that reports fixed faces, so no model is needed."""
 import json
 import shutil
 import subprocess
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -17,6 +18,7 @@ from app.adapters.video.ffmpeg import run_ffprobe
 from app.config import Settings
 from app.core import captions as cap
 from app.core import reframe as rf
+from app.core.watermark import WatermarkOverlay, snapshot
 from app.pipeline.render_clip import RenderJob, RenderOutput, render_clip
 
 pytestmark = [
@@ -211,3 +213,35 @@ def test_fr_rnd_04_the_ass_file_and_fonts_are_what_ffmpeg_loaded(tmp_path: Path)
     ass = (j.workdir / vr.CAPTIONS_FILE).read_text()
     assert "Style: Caption,Anton" in ass
     assert json.dumps(ass)  # plain text, utf-8
+
+
+def test_fr_cmp_05_watermark_is_on_every_frame_above_the_captions(
+    tmp_path: Path, fixture_dir: Path
+) -> None:
+    """A solid magenta watermark in the bottom-right corner: that region differs from the same
+    render without a watermark, at the start, the middle and the end of the clip."""
+    logo = tmp_path / "logo.png"
+    ffmpeg("-f", "lavfi", "-i", "color=c=magenta:s=200x100", "-frames:v", "1", str(logo))
+    src = fixture_dir / "tiny.mp4"
+    plain_dir, marked_dir = tmp_path / "plain", tmp_path / "marked"
+    plain_dir.mkdir()
+    marked_dir.mkdir()
+    plain, _ = run(plain_dir, src, 320, 240, 0.0, 2.0, "fit_blur")
+    marked_job = job(marked_dir, src, 320, 240, 0.0, 2.0, "fit_blur")
+    spec = WatermarkOverlay("bottom_right", 20, 1.0, 40)
+    marked_job = replace(
+        marked_job,
+        watermark_path=logo,
+        watermark=spec,
+        watermark_snapshot=snapshot("x", "logo.png", "campaign", spec),
+    )
+    out = render_clip(marked_job, SETTINGS, lambda f: None, lambda conf, iou: FixedFaces(0.5))
+    assert out.warnings is not None
+    # 20% of 1080 = 216 px wide, 108 px high; corner at x 1080-216-40, y 1920-108-40.
+    x, y = 1080 - 40 - 100, 1920 - 40 - 54
+    for t in (0.1, 1.0, 1.9):
+        r, g, b = pixel(marked_job.out_video, t, x, y)
+        assert r > 200 and g < 60 and b > 200, (t, r, g, b)
+        assert pixel(plain.out_video, t, x, y) != (r, g, b)
+    # away from the watermark both renders match
+    assert pixel(plain.out_video, 1.0, 100, 960) == pixel(marked_job.out_video, 1.0, 100, 960)

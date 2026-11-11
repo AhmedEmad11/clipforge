@@ -14,6 +14,7 @@ from pathlib import Path
 
 from app.adapters.video.ffmpeg import MediaToolError, run_ffmpeg_progress
 from app.core.render_plan import OUTPUT_HEIGHT, OUTPUT_WIDTH, Layout, parse_loudnorm_json
+from app.core.watermark import WatermarkOverlay, overlay_graph
 
 FACE_FRAME_W = 320
 FACE_FRAME_H = 240
@@ -85,10 +86,20 @@ def split_graph(fps: int, crop_w: int, crop_h: int, xa: int, xb: int, moving: bo
     )
 
 
-def build_filter_complex(layout_graph: str, fonts_dir: str | Path, *, captions: bool = True) -> str:
-    """Layout graph (ends in [comp]) followed by the burned-in captions, producing [v]."""
-    tail = f"[comp]{_ass_filter(fonts_dir)}[v]" if captions else "[comp]null[v]"
-    return f"{layout_graph};{tail}"
+def build_filter_complex(
+    layout_graph: str,
+    fonts_dir: str | Path,
+    *,
+    captions: bool = True,
+    watermark: WatermarkOverlay | None = None,
+) -> str:
+    """Layout graph (ends in [comp]) followed by the burned-in captions, producing [v].
+    With a watermark the captioned frame is [cap] and the watermark image (input 1) is laid
+    over it last, so it sits above the captions and the headline (FR-CMP-05)."""
+    ass = f"[comp]{_ass_filter(fonts_dir)}" if captions else "[comp]null"
+    if watermark is None:
+        return f"{layout_graph};{ass}[v]"
+    return f"{layout_graph};{ass}[cap];{overlay_graph(watermark)}"
 
 
 @dataclass(frozen=True)
@@ -126,10 +137,12 @@ def build_render_args(
     filter_complex: str,
     audio_filter: str | None,
     encode: EncodeSettings,
+    watermark_path: str | Path | None = None,
 ) -> list[str]:
     """Cut + reframe + captions + encode in one pass. `-ss` before `-i` seeks to the previous
     keyframe and, because the output is re-encoded, decodes forward to the exact frame (FR-RND-01).
-    `-f mp4` lets `dst` carry a temp name. A None `audio_filter` means the source has no audio."""
+    `-f mp4` lets `dst` carry a temp name. A None `audio_filter` means the source has no audio.
+    A `watermark_path` becomes input 1 (`[1:v]` in the graph, FR-CMP-05)."""
     args = [
         *_BASE,
         "-v",
@@ -138,6 +151,10 @@ def build_render_args(
         f"{start_s:.3f}",
         "-i",
         str(src),
+    ]
+    if watermark_path is not None:
+        args += ["-i", str(watermark_path)]
+    args += [
         "-t",
         f"{duration_s:.3f}",
         "-filter_complex",
