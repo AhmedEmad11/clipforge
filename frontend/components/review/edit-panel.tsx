@@ -162,7 +162,9 @@ export function EditPanel({
   const submit = (override?: Partial<RecutForm>) => {
     const f = { ...form, ...override };
     const r = buildRecutRequest(base, f);
-    if (validateRecut(f) || isEmptyRequest(r)) return;
+    if (validateRecut(f)) return;
+    // An empty request re-renders the same range and settings with the current pipeline
+    // (for example improved framing); it still makes a new version (FR-RND-09).
     onRecut(r);
   };
 
@@ -364,8 +366,12 @@ export function EditPanel({
       </div>
 
       <div className="flex flex-wrap gap-2">
-        <Button type="submit" disabled={recutting || unchanged || !!invalid}>
-          {recutting ? "Starting..." : "Re-cut"}
+        <Button
+          type="submit"
+          disabled={recutting || !!invalid}
+          title={unchanged ? "Render this clip again with the same settings" : undefined}
+        >
+          {recutting ? "Starting..." : unchanged ? "Re-render" : "Re-cut"}
         </Button>
         <Button
           type="button"

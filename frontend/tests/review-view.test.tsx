@@ -246,9 +246,12 @@ describe("Edit panel and re-cut", () => {
     });
   });
 
-  it("disables Re-cut until something changes", async () => {
+  it("offers Re-render with an empty request when nothing changed", async () => {
+    m.recutClip.mockResolvedValue(version({ id: "c1-v2", clip_id: "c1", version: 2 }));
     const form = await openEdit();
-    expect(within(form).getByRole("button", { name: "Re-cut" })).toBeDisabled();
+    expect(within(form).queryByRole("button", { name: "Re-cut" })).toBeNull();
+    await userEvent.click(within(form).getByRole("button", { name: "Re-render" }));
+    await waitFor(() => expect(m.recutClip).toHaveBeenCalledWith("c1", {}));
   });
 
   it("polls hook alternatives and re-cuts with the chosen hook", async () => {
