@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 
 export const NAV_ITEMS = [
   { href: "/videos", label: "Videos" },
+  { href: "/campaigns", label: "Campaigns" },
   { href: "/review", label: "Review" },
   { href: "/log", label: "Log" },
   { href: "/settings", label: "Settings" },
