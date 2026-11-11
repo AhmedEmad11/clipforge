@@ -20,6 +20,7 @@ class FaceBox:
     x2: float
     y2: float
     score: float = 1.0
+    activity: float = 0.0  # talking evidence since the previous sample (core/mouth.py)
 
     @property
     def cx(self) -> float:
@@ -44,6 +45,10 @@ class CropParams:
     hold_s: float = 1.5
     switch_distance: float = 0.4  # normalized x distance above which a face is a new subject
     lost_s: float = 2.0  # after this long without a face the next face may be a different one
+    # A speaker switch inside a shot is a fast pan, not the slow follow (FR-RND-02).
+    pan_speed: float = 3.0  # crop widths per second during a fast pan
+    pan_tau_s: float = 0.15
+    pan_boost_s: float = 0.8  # how long after a switch the fast pan may run
 
 
 def iou(a: FaceBox, b: FaceBox) -> float:
@@ -112,7 +117,8 @@ def _target_series(
     sample_step: float,
 ) -> list[float]:
     """Per-frame target centre in pixels: interpolate between seen points, hold briefly after
-    the last one, and fall back to the frame centre when the face has been gone too long."""
+    the last one, and fall back to the frame centre when the face has been gone too long. The
+    first point also covers the frames just before it (a sample dropped at a cut)."""
     out: list[float] = []
     j = 0  # index of the first point with t >= frame time
     for t in frame_times:
@@ -126,7 +132,7 @@ def _target_series(
             out.append(prev[1] + (nxt[1] - prev[1]) * frac)
         elif prev and t - prev[0] <= hold_s:
             out.append(prev[1])
-        elif nxt and nxt[0] - t < 1e-9:
+        elif nxt and (nxt[0] - t < 1e-9 or (not prev and nxt[0] - t <= 2 * sample_step)):
             out.append(nxt[1])
         else:
             out.append(centre_px)
@@ -142,6 +148,8 @@ def plan_crop_x(
     src_w: int,
     crop_w: int,
     params: CropParams,
+    breaks: Sequence[float] = (),
+    pans: Sequence[float] = (),
 ) -> list[float]:
     """Left edge (source pixels) of the crop window for every output frame.
 
@@ -152,29 +160,46 @@ def plan_crop_x(
        the window centre, by the excess only (continuous, so no snapping), and never faster than
        `max_speed` crop widths per second.
     4. The window is clamped inside the frame.
+
+    `breaks` are times where the picture changes (a camera cut, or a speaker far across the
+    frame): each starts an independent segment whose targets come only from samples inside it,
+    and the smoothing and follower start on its first target, so the crop jumps there on that
+    frame. `pans` are times where the subject changes close by: for `pan_boost_s` afterwards
+    the follower runs at `pan_speed` with a short time constant instead of the slow follow.
     """
     n = max(1, math.ceil(duration_s * fps))
     dt = 1.0 / fps
     frame_times = [i * dt for i in range(n)]
     centre_px = src_w / 2
     points = [(t, c * src_w) for t, c in zip(times, centres, strict=True) if c is not None]
-    step = min((b - a for a, b in zip(times, times[1:], strict=False)), default=1.0)
-    target = _target_series(points, frame_times, centre_px, params.hold_s, max(step, 1e-3))
+    step = max(min((b - a for a, b in zip(times, times[1:], strict=False)), default=1.0), 1e-3)
+    bounds = sorted({b for b in breaks if 0.0 < b < n * dt})
+    edges = [0.0, *bounds, math.inf]
+    pan_list = sorted(pans)
 
-    alpha = 1.0 - math.exp(-dt / max(params.ema_tau_s, 1e-3))
+    alpha_slow = 1.0 - math.exp(-dt / max(params.ema_tau_s, 1e-3))
+    alpha_fast = 1.0 - math.exp(-dt / max(params.pan_tau_s, 1e-3))
     dead = params.dead_zone * crop_w
-    vmax = params.max_speed * crop_w * dt
-    ema = target[0]
-    pos = ema
-    left_min, left_max = 0.0, float(max(0, src_w - crop_w))
+    v_slow = params.max_speed * crop_w * dt
+    v_fast = params.pan_speed * crop_w * dt
+    left_max = float(max(0, src_w - crop_w))
     xs: list[float] = []
-    for value in target:
-        ema += alpha * (value - ema)
-        diff = ema - pos
-        excess = abs(diff) - dead
-        if excess > 0:
-            pos += math.copysign(min(excess, vmax), diff)
-        xs.append(min(left_max, max(left_min, pos - crop_w / 2)))
+    for lo, hi in zip(edges, edges[1:], strict=False):
+        seg_times = [t for t in frame_times if lo <= t < hi]
+        if not seg_times:
+            continue
+        seg_points = [p for p in points if lo - 1e-9 <= p[0] < hi]
+        target = _target_series(seg_points, seg_times, centre_px, params.hold_s, step)
+        ema = target[0]
+        pos = ema
+        for t, value in zip(seg_times, target, strict=True):
+            boost = any(0.0 <= t - p <= params.pan_boost_s for p in pan_list)
+            ema += (alpha_fast if boost else alpha_slow) * (value - ema)
+            diff = ema - pos
+            excess = abs(diff) - dead
+            if excess > 0:
+                pos += math.copysign(min(excess, v_fast if boost else v_slow), diff)
+            xs.append(min(left_max, max(0.0, pos - crop_w / 2)))
     return xs
 
 

@@ -140,3 +140,74 @@ def test_fr_rnd_03_split_tracks_needs_two_persistent_faces() -> None:
     ]
     assert rf.split_tracks(brief) is None  # second person seen in 1 of 9 samples
     assert rf.split_tracks([]) is None
+
+
+# --- camera cuts and speaker switches (FR-RND-02) ---
+
+TIMES30 = [i / 3 for i in range(30)]  # 3 samples per second for 10 s
+
+
+def runs(*parts: tuple[float | None, int]) -> list[float | None]:
+    return [value for value, count in parts for _ in range(count)]
+
+
+def plan_with(
+    centres: Sequence[float | None],
+    *,
+    breaks: Sequence[float] = (),
+    pans: Sequence[float] = (),
+) -> list[float]:
+    return rf.plan_crop_x(
+        TIMES30,
+        centres,
+        duration_s=10.0,
+        fps=FPS,
+        src_w=SRC_W,
+        crop_w=CROP_W,
+        params=rf.CropParams(),
+        breaks=breaks,
+        pans=pans,
+    )
+
+
+def left_for(cx: float) -> float:
+    return cx * SRC_W - CROP_W / 2
+
+
+def test_fr_rnd_02_crop_jumps_on_the_cut_frame() -> None:
+    xs = plan_with(runs((0.2, 15), (0.8, 15)), breaks=[5.0 - 0.5 / FPS])
+    cut_frame = 150
+    assert abs(xs[cut_frame - 1] - left_for(0.2)) < 1.0  # still on the old shot's face
+    assert abs(xs[cut_frame] - left_for(0.8)) < 1.0  # already on the new one
+
+
+def test_fr_rnd_02_no_target_is_interpolated_across_a_cut() -> None:
+    xs = plan_with(runs((0.2, 15), (0.8, 15)), breaks=[5.0 - 0.5 / FPS])
+    assert all(abs(x - left_for(0.2)) < 1.0 for x in xs[:150])  # nothing drifts early
+    assert all(abs(x - left_for(0.8)) < 1.0 for x in xs[150:])
+
+
+def test_fr_rnd_02_without_breaks_the_same_change_pans_slowly() -> None:
+    xs = plan_with(runs((0.2, 15), (0.8, 15)))
+    assert max(abs(b - a) for a, b in zip(xs, xs[1:], strict=False)) <= 0.6 * CROP_W / FPS + 1e-6
+
+
+def test_fr_rnd_02_a_shot_without_faces_is_a_centre_crop_not_the_previous_position() -> None:
+    xs = plan_with(runs((0.8, 15), (None, 15)), breaks=[5.0])
+    assert abs(xs[160] - (SRC_W - CROP_W) / 2) < 1.0
+
+
+def test_fr_rnd_02_a_dropped_first_sample_in_a_shot_is_back_filled() -> None:
+    xs = plan_with(runs((0.2, 15), (None, 1), (0.8, 14)), breaks=[5.0])
+    assert abs(xs[150] - left_for(0.8)) < 1.0
+
+
+def test_fr_rnd_02_a_pan_event_moves_faster_than_the_slow_follow() -> None:
+    centres = runs((0.40, 15), (0.52, 15))  # 0.12 apart: a pan, not a jump
+    slow = plan_with(centres)
+    fast = plan_with(centres, pans=[5.0])
+    i = int(5.0 * FPS) + 12
+    assert abs(fast[i] - left_for(0.52)) < abs(slow[i] - left_for(0.52))
+    assert (
+        max(abs(b - a) for a, b in zip(fast, fast[1:], strict=False)) <= 3.0 * CROP_W / FPS + 1e-6
+    )
