@@ -79,7 +79,7 @@ Build in this order, with a test clip after each step:
 
 1. Frame-accurate cut plus loudness normalization (FR-RND-01/07).
 2. `fit-blur` layout. It is simple and always works, so it is the safe fallback.
-3. `auto-crop` with face tracking (UltraFace ONNX behind a `FaceDetector` port, SRS §9), smoothing (e.g. an exponential moving average plus a dead-zone) and center-crop fallback (FR-RND-02).
+3. `auto-crop` with face tracking (UltraFace ONNX behind a `FaceDetector` port, SRS §9), smoothing (e.g. an exponential moving average plus a dead-zone) and center-crop fallback (FR-RND-02). Update 2026-11-11: the crop also resets at camera cuts and follows the active speaker within a shot (ADR 0008, SRS 0.13).
 4. ASS caption generator from word timestamps, with 3 style presets, bundled OFL fonts and automatic style variation per batch (FR-RND-04/05/11). Arabic RTL captions (FR-RND-12) are deferred (SRS §8).
 5. Hook overlay (FR-RND-06).
 6. Export presets and per-platform duration warnings (FR-RND-08).

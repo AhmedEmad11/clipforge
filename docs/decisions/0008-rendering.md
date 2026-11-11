@@ -37,3 +37,26 @@ Phase 4 (FR-RND-01..11) turns every kept candidate into a 1080x1920 MP4 with a f
 ## Measurements (owner's machine, worker-gpu image on 12 CPU cores, 2026-11-08)
 - Real source (640x360, 24 fps, 18.5 min), rank-1 candidate: 28.9 s clip in 8.5 s (auto_crop) and 9.1 s (fit_blur); a 60 s range in 14.8 s (NFR-P2 limit 90 s). Output 1080x1920 H.264 high, yuv420p, 30 fps, AAC 48 kHz, about 3.5 Mbit/s (26 MB per minute); integrated loudness -14.6 LUFS.
 - Phases of a 60 s render: face sampling about 2-3 s, loudness measure about 1 s, encode about 10 s.
+
+## Update 2026-11-11: camera cuts and the active speaker (FR-RND-02)
+
+**Context.** A real clip (wide two-shot of a woman telling a story and a man reacting, cut to close-ups of the host) was framed on the wrong person and panned slowly across camera cuts. The first version picked the largest face at the first sample and kept the one nearest to it, and the follower (EMA, dead zone, 0.6 crop widths per second) treated a camera cut as a face that moved.
+
+**Options considered.**
+- Audio-based speaker diarization to pick the speaker: heavy (new model or dependency) and it still would not say which face is talking. Rejected.
+- A landmark or lip model (MediaPipe face mesh): a few hundred MB of downloads on a metered connection and a new dependency. Rejected.
+- Mouth-region frame differencing on frames that are already decoded for face detection, with no new dependency. Chosen.
+- Scene cuts from the sampled frames (histogram change): too coarse at 6 fps and not frame exact. A separate ffmpeg pass with `select='gt(scene,T)',showinfo` at 320x180 gives the exact cut frame time for about 2 s per 34 s clip. Chosen.
+
+**Decision.**
+- `adapters/video.detect_scene_cuts` runs ffmpeg and hands its text to the pure `core/shots.parse_scene_cuts`. `split_shots` makes shots (cuts closer than 0.4 s to a boundary are dropped). Cut times are in clip time and the crop resets half an output frame before each, so the first frame that shows the new shot already has the new position.
+- Face frames are sampled with `fps=N:round=up:start_time=0`, which holds the last frame at or before each tick. The default `round=near` assigns a frame to the nearest tick, up to half a sample interval early, and put samples on the wrong side of a cut by 1 to 2 frames in testing. With `round=up` a sample belongs to the shot that contains its tick time, exactly.
+- Frames are sampled at 640x480 (was 320x240) so a mouth has enough pixels; `UltraFaceDetector` box-filters integer multiples down to its 320x240 input. `core/mouth.py` (pure Python on RGB bytes, no numpy) measures each face: the mean absolute grey change of a 12x6 grid over the lower 40% of the face box between consecutive samples, minus 0.3 of the same for the upper part (0.6 was tried: on the real clip the speaker's head and hand movement made the upper part almost as large as the mouth, and the subtraction hid who was talking). Both frames are read at the same box so detector jitter does not count; the first sample of a shot has no activity.
+- `core/speaker.track_subject` tracks faces by x distance within a shot, smooths activity over 1.2 s (mostly looking back), picks the first subject by activity over the first 1.5 s (largest face as fallback), and switches when another face has at least 1.6x the activity and at least 1.2 grey levels for 1.2 s, with a 1.5 s cooldown. The switch is back-dated to when the challenger began to win. A subject unseen for 1 s is replaced by the best visible face. `track_subject` can limit activity to moments when the transcript has words (`speech`), but the renderer does not use it: on the real clip Whisper had no words for a stretch where the woman was clearly talking (overlapping talk and laughter), the gate zeroed her activity and the crop started the shot on the larger face. The activity floor already keeps quiet moments from moving the crop. A sample within 5 ms of a cut is dropped (float slack).
+- `plan_crop_x` takes `breaks` (segments restart on their first target; no interpolation across a cut; the first sample covers up to two sample intervals before it) and `pans` (0.8 s at 3 crop widths per second with a 0.15 s time constant). Speaker switches farther apart than half a crop width are breaks, nearer ones pans. The split layout also resets at camera cuts.
+- Settings `follow_active_speaker` (default on), `scene_cut_threshold` (0.3) and `face_sample_fps` (6, was 3) are owner-editable. If the scene pass fails, the render continues without cuts and the version gets a note.
+
+**Consequences.**
+- Sampling costs about 7 s for a 34 s clip at 6 fps (was 3.9 s at 3 fps) plus about 2 s for the scene pass; a 60 s clip stays well under the NFR-P2 limit of 90 s.
+- Mouth activity is a heuristic: a listener who laughs or a talker who is motionless can mislead it. The ratio, floor and minimum duration trade responsiveness for stability; they are `SpeakerParams` defaults, not settings.
+- `select_track` (largest face, nearest after) is no longer used by auto crop; the split layout still uses `split_tracks`.
