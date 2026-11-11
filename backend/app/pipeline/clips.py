@@ -14,6 +14,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.config import Settings
+from app.core.campaign_rules import DetectionLimits
 from app.core.highlights import overlap_ratio
 from app.core.render_plan import (
     RenderStatus,
@@ -25,6 +26,7 @@ from app.core.render_plan import (
 from app.models.base import utcnow
 from app.models.candidate import Candidate
 from app.models.clip import Clip, ClipVersion
+from app.pipeline.campaign_checks import campaign_context
 from app.queue import QUEUE_RENDER, discard_rq_job, get_queue
 
 log = logging.getLogger(__name__)
@@ -39,16 +41,25 @@ def render_job_id(version_id: UUID, attempt: int) -> str:
     return f"render-{version_id}-{attempt}"
 
 
-def request_warnings(duration_s: float, settings: Settings) -> list[dict[str, Any]]:
-    """Platform limits (FR-RND-08) and the usual length range, for a requested clip length."""
+def request_warnings(
+    duration_s: float, settings: Settings, limits: DetectionLimits | None = None
+) -> list[dict[str, Any]]:
+    """Platform limits (FR-RND-08) and the usual length range, for a requested clip length. A
+    campaign's limits replace the usual ones (FR-CMP-08)."""
     out = platform_warnings(duration_s, settings.platform_limits)
-    # Running into the allowed overrun to finish a sentence is expected, not a warning.
-    extra = length_warning(
-        duration_s, settings.clip_min_s, settings.clip_max_s + settings.clip_overrun_s
+    lim = limits or DetectionLimits(
+        settings.clip_min_s, settings.clip_max_s, settings.clip_overrun_s
     )
+    # Running into the allowed overrun to finish a sentence is expected, not a warning.
+    extra = length_warning(duration_s, lim.min_s, lim.max_s + lim.overrun_s)
     if extra:
         out.append(extra)
     return out
+
+
+def _campaign_limits(session: Session, clip: Clip, settings: Settings) -> DetectionLimits | None:
+    context = campaign_context(session, clip.source_id, settings)
+    return context.limits if context else None
 
 
 def create_version(
@@ -84,7 +95,9 @@ def create_version(
         progress=0.0,
         attempts=0,
         max_attempts=settings.render_max_attempts,
-        warnings=request_warnings(end_s - start_s, settings),
+        warnings=request_warnings(
+            end_s - start_s, settings, _campaign_limits(session, clip, settings)
+        ),
     )
     session.add(version)
     session.flush()

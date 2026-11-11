@@ -443,3 +443,15 @@ def test_lowercase_transcripts_keep_every_full_stop() -> None:
     words = ["one", "thing.", "then", "set.", "that", "it.", "next", "bit."]
     index = hl.TranscriptIndex(punctuated([(0.0, words)]))
     assert index.is_sentence_end(1) and index.is_sentence_end(3) and index.is_sentence_end(5)
+
+
+def test_fr_cmp_08_scoring_context_uses_campaign_limits_and_no_overrun() -> None:
+    from app.config import Settings
+    from app.core.campaign_rules import DetectionLimits
+    from app.pipeline.highlights import ScoringContext
+
+    settings = Settings()
+    default = ScoringContext.build([], [], settings)
+    assert (default.min_s, default.max_s, default.overrun_s) == (20.0, 60.0, 10.0)
+    campaign = ScoringContext.build([], [], settings, DetectionLimits(10.0, 25.0, 0.0))
+    assert (campaign.min_s, campaign.max_s, campaign.overrun_s) == (10.0, 25.0, 0.0)

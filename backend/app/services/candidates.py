@@ -11,6 +11,7 @@ from app.config import Settings
 from app.core.highlights import format_segment_line, format_timestamp, speakable
 from app.models.candidate import Candidate
 from app.models.source import Source
+from app.pipeline.campaign_checks import campaign_context, default_limits
 from app.pipeline.highlights import (
     ScoringContext,
     build_candidate,
@@ -22,7 +23,7 @@ from app.pipeline.highlights import (
     replace_origin,
     sort_key,
 )
-from app.prompts.loader import BUNDLE_VERSION, render_claude_bundle
+from app.prompts.loader import BUNDLE_VERSION, BUNDLE_VERSION_CAMPAIGN, render_claude_bundle
 from app.schemas.highlights import CandidateOutputError, parse_candidates
 from app.services.errors import ConflictError, ImportValidationError, NotFoundError
 
@@ -69,16 +70,20 @@ class CandidateService:
             for c in picks
         ]
         title = source.original_filename or source.url or str(source.id)
+        campaign = campaign_context(self.session, source_id, self.settings)
+        limits = campaign.limits if campaign else default_limits(self.settings)
         text = render_claude_bundle(
             title=title,
             duration=format_timestamp(source.duration_s) if source.duration_s else "unknown",
             transcript="\n".join(format_segment_line(s) for s in segments),
             picks="\n".join(pick_lines) if pick_lines else "(none yet)",
-            min_s=self.settings.clip_min_s,
-            max_s=self.settings.clip_max_s,
+            min_s=limits.min_s,
+            max_s=limits.max_s,
             top_n=self.settings.highlight_top_n,
             first_word=segments[0].words[0].idx,
             last_word=segments[-1].words[-1].idx,
+            campaign_rules=campaign.rules if campaign else None,
+            overrun_s=limits.overrun_s,
         )
         return f"clipforge-claude-bundle-{str(source_id)[:8]}.md", text
 
@@ -94,8 +99,12 @@ class CandidateService:
             raise ConflictError(
                 "This source has no transcript yet. Wait for transcription to finish."
             )
+        campaign = campaign_context(self.session, source_id, self.settings)
         scoring = ScoringContext.build(
-            segments, load_signals(self.storage, source_id), self.settings
+            segments,
+            load_signals(self.storage, source_id),
+            self.settings,
+            campaign.limits if campaign else None,
         )
         rows = [
             build_candidate(
@@ -104,7 +113,7 @@ class CandidateService:
                 source_id=source_id,
                 origin=IMPORT_ORIGIN,
                 model=IMPORT_MODEL,
-                prompt_version=BUNDLE_VERSION,
+                prompt_version=BUNDLE_VERSION_CAMPAIGN if campaign else BUNDLE_VERSION,
             )
             for proposal in batch.candidates
         ]

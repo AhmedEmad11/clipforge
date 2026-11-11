@@ -15,6 +15,7 @@ from app.adapters.llm.ollama import OllamaClient
 from app.config import Settings
 from app.core.highlights import Window, build_windows
 from app.models.candidate import Candidate
+from app.pipeline.campaign_checks import CampaignContext, campaign_context, default_limits
 from app.pipeline.context import StageContext
 from app.pipeline.errors import StageError
 from app.pipeline.highlights import (
@@ -27,7 +28,12 @@ from app.pipeline.highlights import (
     render_new_clips,
     replace_origin,
 )
-from app.prompts.loader import PROMPT_VERSION, load_schema, render_window_prompt
+from app.prompts.loader import (
+    PROMPT_VERSION,
+    PROMPT_VERSION_CAMPAIGN,
+    load_schema,
+    render_window_prompt,
+)
 from app.schemas.highlights import (
     CandidateBatch,
     CandidateOutputError,
@@ -61,18 +67,26 @@ class WindowResult:
 
 
 def propose_for_window(
-    provider: StructuredLLMProvider, window: Window, settings: Settings, schema: dict[str, Any]
+    provider: StructuredLLMProvider,
+    window: Window,
+    settings: Settings,
+    schema: dict[str, Any],
+    campaign: CampaignContext | None = None,
 ) -> WindowResult:
-    """Ask the LLM for candidates in one window; invalid output is retried (FR-HLT-08)."""
+    """Ask the LLM for candidates in one window; invalid output is retried (FR-HLT-08). For a
+    campaign video the prompt carries the campaign rules and length limits (FR-CMP-08)."""
+    limits = campaign.limits if campaign else default_limits(settings)
     base_prompt = render_window_prompt(
         transcript=window.transcript,
         first_word=window.first_word,
         last_word=window.last_word,
         start_s=window.start_s,
         end_s=window.end_s,
-        min_s=settings.clip_min_s,
-        max_s=settings.clip_max_s,
+        min_s=limits.min_s,
+        max_s=limits.max_s,
         max_candidates=settings.highlight_max_per_window,
+        campaign_rules=campaign.rules if campaign else None,
+        overrun_s=limits.overrun_s,
     )
     attempts = 1 + max(0, settings.llm_max_retries)
     prompt = base_prompt
@@ -123,8 +137,15 @@ def propose_for_window(
 def run(ctx: StageContext) -> dict[str, Any]:
     settings = ctx.settings
     ctx.load_source()
+    campaign = campaign_context(ctx.session, ctx.source_id, settings)
+    prompt_version = PROMPT_VERSION_CAMPAIGN if campaign else PROMPT_VERSION
     segments = load_segments(ctx.session, ctx.source_id)
-    scoring = ScoringContext.build(segments, load_signals(ctx.storage, ctx.source_id), settings)
+    scoring = ScoringContext.build(
+        segments,
+        load_signals(ctx.storage, ctx.source_id),
+        settings,
+        campaign.limits if campaign else None,
+    )
     windows = build_windows(segments, settings.highlight_window_s, settings.highlight_overlap_s)
     schema = load_schema()
     provider = create_provider(settings)
@@ -135,7 +156,7 @@ def run(ctx: StageContext) -> dict[str, Any]:
     model = settings.ollama_model
     try:
         for window in windows:
-            result = propose_for_window(provider, window, settings, schema)
+            result = propose_for_window(provider, window, settings, schema, campaign)
             model = result.model
             retries += result.retries
             llm_seconds += result.llm_seconds
@@ -148,7 +169,7 @@ def run(ctx: StageContext) -> dict[str, Any]:
                         source_id=ctx.source_id,
                         origin=ORIGIN,
                         model=result.model,
-                        prompt_version=PROMPT_VERSION,
+                        prompt_version=prompt_version,
                         window_words=(window.first_word, window.last_word),
                     )
                 )
@@ -170,7 +191,8 @@ def run(ctx: StageContext) -> dict[str, Any]:
         "dropped_while_snapping": sum(1 for r in rows if not r.eligible),
         "kept": sum(1 for c in merged if c.kept),
         "model": model,
-        "prompt_version": PROMPT_VERSION,
+        "prompt_version": prompt_version,
+        "campaign": campaign.name if campaign else None,
         "invalid_reply_retries": retries,
         "llm_seconds": round(llm_seconds, 1),
     }

@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 from app.adapters.storage import StorageBackend
 from app.config import Settings
 from app.core import highlights as hl
+from app.core.campaign_rules import DetectionLimits
 from app.core.transcript import Segment, Word
 from app.models.candidate import Candidate
 from app.models.clip import ClipVersion
@@ -83,8 +84,17 @@ class ScoringContext:
 
     @classmethod
     def build(
-        cls, segments: Sequence[Segment], loudness: list[float], settings: Settings
+        cls,
+        segments: Sequence[Segment],
+        loudness: list[float],
+        settings: Settings,
+        limits: DetectionLimits | None = None,
     ) -> "ScoringContext":
+        """`limits` are the campaign's length limits (FR-CMP-08): they replace the settings, and
+        a campaign maximum also removes the sentence overrun, so a clip never exceeds it."""
+        limits = limits or DetectionLimits(
+            settings.clip_min_s, settings.clip_max_s, settings.clip_overrun_s
+        )
         return cls(
             index=hl.TranscriptIndex(segments),
             loudness=loudness,
@@ -94,9 +104,9 @@ class ScoringContext:
                 settings.highlight_weight_loudness,
                 settings.highlight_weight_speech_rate,
             ),
-            min_s=settings.clip_min_s,
-            max_s=settings.clip_max_s,
-            overrun_s=settings.clip_overrun_s,
+            min_s=limits.min_s,
+            max_s=limits.max_s,
+            overrun_s=limits.overrun_s,
         )
 
 

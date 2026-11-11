@@ -197,3 +197,44 @@ def test_fr_hlt_09_generate_network_errors(monkeypatch: pytest.MonkeyPatch) -> N
     )
     with pytest.raises(LLMError, match="unexpected"):
         _client().generate_structured("p", {})
+
+
+def test_fr_cmp_08_campaign_prompts_are_v3_and_carry_rules_and_limits() -> None:
+    rules = 'Campaign "Cup" rules:\n\nRules:\nNever mention casinos.'
+    text = loader.render_window_prompt(
+        transcript="[0-4] 00:00 hello",
+        first_word=0,
+        last_word=4,
+        start_s=0,
+        end_s=65,
+        min_s=10,
+        max_s=25,
+        max_candidates=5,
+        campaign_rules=rules,
+        overrun_s=0.0,
+    )
+    assert "{{" not in text
+    assert "Never mention casinos." in text and "clipping campaign" in text
+    assert "runs 10 to 25 seconds" in text and "Aim for 16 to 21 seconds" in text
+    assert "never be longer than 25 seconds" in text  # no overrun past the campaign maximum
+    assert loader.PROMPT_VERSION_CAMPAIGN == "highlights-v3"
+    with_overrun = loader.render_window_prompt(
+        transcript="t", first_word=0, last_word=1, start_s=0, end_s=5, min_s=20, max_s=60,
+        max_candidates=5, campaign_rules=rules, overrun_s=10.0,
+    )  # fmt: skip
+    assert "mid-sentence" in with_overrun
+    bundle = loader.render_claude_bundle(
+        title="Talk", duration="10:00", transcript="t", picks="-", min_s=10, max_s=25, top_n=15,
+        first_word=0, last_word=4, campaign_rules=rules,
+    )  # fmt: skip
+    assert "{{" not in bundle and "Never mention casinos." in bundle
+    assert "claude-bundle-v3" in bundle and "best 15 passages" in bundle
+
+
+def test_fr_cmp_08_non_campaign_prompts_stay_on_v2() -> None:
+    text = loader.render_window_prompt(
+        transcript="t", first_word=0, last_word=1, start_s=0, end_s=5, min_s=20, max_s=60,
+        max_candidates=5,
+    )  # fmt: skip
+    assert "campaign" not in text.lower() and loader.PROMPT_VERSION == "highlights-v2"
+    assert loader.BUNDLE_VERSION == "claude-bundle-v2"
