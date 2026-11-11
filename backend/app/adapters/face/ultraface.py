@@ -48,9 +48,15 @@ class UltraFaceDetector:
 
     def detect(self, frame_rgb: bytes, width: int, height: int) -> list[FaceBox]:
         np = self._np
-        if (width, height) != (INPUT_W, INPUT_H):
-            raise ValueError(f"UltraFace expects {INPUT_W}x{INPUT_H} frames, got {width}x{height}")
-        frame = np.frombuffer(frame_rgb, dtype=np.uint8).reshape(INPUT_H, INPUT_W, 3)
+        k = width // INPUT_W
+        if k < 1 or (width, height) != (INPUT_W * k, INPUT_H * k):
+            raise ValueError(
+                f"UltraFace expects {INPUT_W}x{INPUT_H} frames or an integer multiple of "
+                f"that, got {width}x{height}"
+            )
+        frame = np.frombuffer(frame_rgb, dtype=np.uint8).reshape(height, width, 3)
+        if k > 1:  # box-filter down to the model input
+            frame = frame.reshape(INPUT_H, k, INPUT_W, k, 3).astype(np.float32).mean(axis=(1, 3))
         tensor = ((frame.astype(np.float32) - 127.0) / 128.0).transpose(2, 0, 1)[None]
         scores, boxes = self._session.run(None, {self._input_name: tensor})
         face_prob = scores[0, :, 1]

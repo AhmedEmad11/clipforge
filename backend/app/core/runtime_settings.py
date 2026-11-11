@@ -200,6 +200,35 @@ SPECS: tuple[SettingSpec, ...] = (
         maximum=10,
     ),
     _spec(
+        "follow_active_speaker",
+        "bool",
+        "rendering",
+        "Follow the active speaker",
+        "Auto crop frames the person who is talking in each shot. Off: the largest face at "
+        "the start of each shot. Camera cuts always make the crop jump.",
+    ),
+    _spec(
+        "scene_cut_threshold",
+        "float",
+        "rendering",
+        "Camera-cut sensitivity",
+        "Scene-change score (0 to 1) above which a frame counts as a camera cut. Lower finds "
+        "more cuts; 0.3 suits most edited video.",
+        minimum=0.05,
+        maximum=0.95,
+    ),
+    _spec(
+        "face_sample_fps",
+        "float",
+        "rendering",
+        "Face samples per second",
+        "How often faces and mouth movement are checked for auto crop. Higher follows speakers "
+        "more closely and renders more slowly.",
+        minimum=2,
+        maximum=12,
+        note="Applies to the next render.",
+    ),
+    _spec(
         "auto_render",
         "bool",
         "rendering",

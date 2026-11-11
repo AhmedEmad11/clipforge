@@ -105,7 +105,9 @@ class Settings(BaseSettings):
     platform_limit_youtube_shorts_s: float = 180.0
     platform_limit_instagram_reels_s: float = 180.0
     # Face tracking (FR-RND-02): samples per second, detector confidence, crop smoothing.
-    face_sample_fps: float = 3.0
+    face_sample_fps: float = 6.0  # also the rate of the mouth-activity signal
+    follow_active_speaker: bool = True  # frame who is talking, not just the largest face
+    scene_cut_threshold: float = 0.3  # ffmpeg scene score above which a frame is a camera cut
     face_min_confidence: float = 0.6
     face_nms_iou: float = 0.3
     crop_ema_tau_s: float = 0.4  # time constant of the exponential smoothing

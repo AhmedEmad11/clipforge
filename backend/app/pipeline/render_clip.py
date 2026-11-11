@@ -5,7 +5,7 @@ atomicity. The face detector and ffmpeg are the only things with side effects.""
 import math
 import time
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
@@ -14,7 +14,10 @@ from app.adapters.video import render as vr
 from app.adapters.video.ffmpeg import MediaToolError, run_ffprobe
 from app.config import Settings
 from app.core import captions as cap
+from app.core import mouth
 from app.core import reframe as rf
+from app.core import shots as sh
+from app.core import speaker as sp
 from app.core.render_plan import (
     OUTPUT_HEIGHT,
     OUTPUT_WIDTH,
@@ -83,17 +86,40 @@ def sample_faces(
     duration_s: float,
     sample_fps: float,
     on_progress: ProgressFn | None = None,
+    cuts: Sequence[float] = (),
+    with_activity: bool = False,
 ) -> list[rf.FaceSample]:
-    """Detect faces on frames sampled at `sample_fps` over the clip range."""
+    """Detect faces on frames sampled at `sample_fps` over the clip range. With `with_activity`
+    each face also gets its talking evidence versus the previous sample (zero for the first
+    sample of a shot: `cuts` are the camera-cut times, clip-relative)."""
     total = max(1, math.ceil(duration_s * sample_fps))
     samples: list[rf.FaceSample] = []
     frames = vr.iter_face_frames(src, start_s=start_s, duration_s=duration_s, sample_fps=sample_fps)
+    prev: bytes | None = None
     for i, frame in enumerate(frames):
         boxes = detector.detect(frame, vr.FACE_FRAME_W, vr.FACE_FRAME_H)
-        samples.append(rf.FaceSample(i / sample_fps, tuple(boxes)))
+        t = i / sample_fps
+        if with_activity and prev is not None and not _cut_between(cuts, t - 1 / sample_fps, t):
+            boxes = [
+                replace(
+                    b,
+                    activity=mouth.mouth_activity(
+                        prev, frame, vr.FACE_FRAME_W, vr.FACE_FRAME_H, (b.x1, b.y1, b.x2, b.y2)
+                    ),
+                )
+                for b in boxes
+            ]
+        prev = frame
+        samples.append(rf.FaceSample(t, tuple(boxes)))
         if on_progress and i % 10 == 0:
             on_progress(min(1.0, (i + 1) / total))
     return samples
+
+
+def _cut_between(cuts: Sequence[float], t0: float, t1: float, slack: float = 0.005) -> bool:
+    """A cut that the sample at t1 shows but the sample at t0 does not (sampling holds the last
+    frame at or before each tick)."""
+    return any(t0 + slack < c <= t1 + slack for c in cuts)
 
 
 def _crop_params(settings: Settings) -> rf.CropParams:
@@ -103,6 +129,10 @@ def _crop_params(settings: Settings) -> rf.CropParams:
         max_speed=settings.crop_max_speed,
         hold_s=settings.crop_hold_s,
     )
+
+
+def _speaker_params(settings: Settings) -> sp.SpeakerParams:
+    return sp.SpeakerParams(follow_active_speaker=settings.follow_active_speaker)
 
 
 @dataclass
@@ -140,6 +170,16 @@ def plan_layout(
         return _Plan(layout, vr.fit_blur_graph(fps), None, notes)
 
     samples: list[rf.FaceSample] = []
+    cuts: list[float] = []
+    try:
+        cuts = vr.detect_scene_cuts(
+            job.source_path,
+            start_s=job.start_s,
+            duration_s=duration,
+            threshold=settings.scene_cut_threshold,
+        )
+    except MediaToolError as exc:
+        notes.append(_note("reframe", f"Camera cuts could not be detected ({exc})."))
     try:
         detector = make_detector(settings.face_min_confidence, settings.face_nms_iou)
         samples = sample_faces(
@@ -149,6 +189,8 @@ def plan_layout(
             duration_s=duration,
             sample_fps=settings.face_sample_fps,
             on_progress=lambda f: report(f * _FACE_SHARE),
+            cuts=cuts,
+            with_activity=settings.follow_active_speaker,
         )
     except FaceDetectorUnavailable as exc:
         notes.append(
@@ -165,8 +207,8 @@ def plan_layout(
             )
             layout = Layout.AUTO_CROP
         else:
-            return _split_plan(job, settings, fps, times, tracks, params, notes)
-    return _auto_crop_plan(job, settings, fps, times, samples, params, notes)
+            return _split_plan(job, settings, fps, times, tracks, params, notes, cuts)
+    return _auto_crop_plan(job, settings, fps, times, samples, params, notes, cuts)
 
 
 def _auto_crop_plan(
@@ -177,10 +219,19 @@ def _auto_crop_plan(
     samples: list[rf.FaceSample],
     params: rf.CropParams,
     notes: list[dict[str, Any]],
+    cuts: Sequence[float] = (),
 ) -> _Plan:
     crop_w = rf.crop_width(job.src_h, rf.PORTRAIT_ASPECT, job.src_w)
     crop_h = job.src_h - job.src_h % 2
-    track = rf.select_track(samples, params) if samples else [None]
+    duration = job.end_s - job.start_s
+    shots = sh.split_shots(cuts, duration)
+    subject = sp.track_subject(
+        samples,
+        shots,
+        crop_frac=crop_w / job.src_w,
+        params=_speaker_params(settings),
+    )
+    track = subject.centres if samples else [None]
     if not any(c is not None for c in track):
         if samples:
             notes.append(_note("reframe", "No face found; used a centre crop."))
@@ -188,16 +239,24 @@ def _auto_crop_plan(
     xs = rf.plan_crop_x(
         times,
         track,
-        duration_s=job.end_s - job.start_s,
+        duration_s=duration,
         fps=fps,
         src_w=job.src_w,
         crop_w=crop_w,
         params=params,
+        breaks=_cut_breaks(shots, fps) + subject.breaks,
+        pans=subject.pans,
     )
     moving = len({round(x) for x in xs}) > 1
     graph = vr.auto_crop_graph(fps, crop_w, crop_h, round(xs[0]), moving)
     commands = vr.format_sendcmd("crop@c", xs, fps) if moving else None
     return _Plan(Layout.AUTO_CROP, graph, commands, notes)
+
+
+def _cut_breaks(shots: Sequence[sh.Shot], fps: float) -> list[float]:
+    """Crop-reset times at camera cuts, half an output frame early so the frame that first
+    shows the new shot (the nearest source frame) already has the new position."""
+    return [s.start - 0.5 / fps for s in shots[1:]]
 
 
 def _split_plan(
@@ -208,10 +267,12 @@ def _split_plan(
     tracks: tuple[list[float | None], list[float | None]],
     params: rf.CropParams,
     notes: list[dict[str, Any]],
+    cuts: Sequence[float] = (),
 ) -> _Plan:
     crop_w = rf.crop_width(job.src_h, rf.SPLIT_PANEL_ASPECT, job.src_w)
     crop_h = job.src_h - job.src_h % 2
     duration = job.end_s - job.start_s
+    breaks = _cut_breaks(sh.split_shots(cuts, duration), fps)
     xa = rf.plan_crop_x(
         times,
         tracks[0],
@@ -220,6 +281,7 @@ def _split_plan(
         src_w=job.src_w,
         crop_w=crop_w,
         params=params,
+        breaks=breaks,
     )
     xb = rf.plan_crop_x(
         times,
@@ -229,6 +291,7 @@ def _split_plan(
         src_w=job.src_w,
         crop_w=crop_w,
         params=params,
+        breaks=breaks,
     )
     moving = len({round(x) for x in xa}) > 1 or len({round(x) for x in xb}) > 1
     graph = vr.split_graph(fps, crop_w, crop_h, round(xa[0]), round(xb[0]), moving)

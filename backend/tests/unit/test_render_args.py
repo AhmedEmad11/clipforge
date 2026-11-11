@@ -162,9 +162,9 @@ def test_fr_rnd_10_thumbnail_is_one_jpeg_frame_of_the_clip() -> None:
     assert args[args.index("-f") + 1] == "image2" and args[-1] == "/m/v1.jpg.part"
 
 
-def test_fr_rnd_02_face_frames_are_sampled_raw_rgb_320x240() -> None:
+def test_fr_rnd_02_face_frames_are_sampled_raw_rgb_640x480() -> None:
     args = vr.build_face_frames_args("/m/o.mp4", start_s=5, duration_s=10, sample_fps=3)
-    assert "fps=3,scale=320:240" in args
+    assert "fps=3:round=up:start_time=0,scale=640:480" in args
     assert args[args.index("-pix_fmt") + 1] == "rgb24"
     assert args[args.index("-f") + 1] == "rawvideo" and args[-1] == "-"
 
@@ -209,6 +209,7 @@ def frames(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(
         vr, "iter_face_frames", lambda *a, **k: iter([b"\0" * 10 for _ in range(30)])
     )
+    monkeypatch.setattr(vr, "detect_scene_cuts", lambda *a, **k: [])
 
 
 def plan(tmp_path: Path, layout: str, detector: FakeDetector | None, **kw: Any) -> rc._Plan:
@@ -278,3 +279,66 @@ def test_fr_rnd_03_split_with_one_person_falls_back_to_auto_crop(tmp_path: Path)
 def test_fr_rnd_03_split_on_a_near_square_source_falls_back(tmp_path: Path) -> None:
     p = plan(tmp_path, Layout.SPLIT, FakeDetector([[face(0.4)]]), src_w=1080, src_h=1000)
     assert p.layout == Layout.AUTO_CROP and p.notes[0]["kind"] == "layout"
+
+
+def _crop_positions(commands: str) -> list[float]:
+    return [
+        float(line.split()[-1].rstrip(";")) for line in commands.splitlines() if "crop@c" in line
+    ]
+
+
+def test_fr_rnd_02_auto_crop_jumps_at_a_camera_cut(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(
+        vr, "iter_face_frames", lambda *a, **k: iter([b"\0" * 10 for _ in range(30)])
+    )
+    monkeypatch.setattr(vr, "detect_scene_cuts", lambda *a, **k: [2.0])
+    det = FakeDetector([[face(0.3)]] * 12 + [[face(0.7)]] * 18)  # a different shot after 2.0 s
+    p = plan(tmp_path, Layout.AUTO_CROP, det)
+    assert p.commands is not None
+    xs = _crop_positions(p.commands)
+    steps = [abs(b - a) for a, b in zip(xs, xs[1:], strict=False)]
+    assert max(steps) > 400  # a jump, far above the 12 px/frame follow limit
+    assert xs[steps.index(max(steps)) + 1] == 1040  # 0.7 * 1920 - 608 / 2, at once
+
+
+def test_fr_rnd_02_camera_cuts_failing_to_scan_is_a_note_not_a_failure(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from app.adapters.video.ffmpeg import MediaToolError
+
+    def boom(*a: Any, **k: Any) -> list[float]:
+        raise MediaToolError("ffmpeg timed out")
+
+    monkeypatch.setattr(
+        vr, "iter_face_frames", lambda *a, **k: iter([b"\0" * 10 for _ in range(30)])
+    )
+    monkeypatch.setattr(vr, "detect_scene_cuts", boom)
+    p = plan(tmp_path, Layout.AUTO_CROP, FakeDetector([[face(0.3)]]))
+    assert p.layout == Layout.AUTO_CROP
+    assert "Camera cuts could not be detected" in p.notes[0]["message"]
+
+
+def test_fr_rnd_02_sample_faces_scores_activity_only_within_a_shot(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    w, h = vr.FACE_FRAME_W, vr.FACE_FRAME_H
+    import random
+
+    rng = random.Random(3)  # noqa: S311
+    dark, bright = (rng.randbytes(w * h * 3) for _ in range(2))  # two unrelated noisy frames
+    monkeypatch.setattr(vr, "iter_face_frames", lambda *a, **k: iter([dark, bright, dark, bright]))
+    out = rc.sample_faces(
+        FakeDetector([[face(0.5)]]),
+        tmp_path / "o.mp4",
+        start_s=0,
+        duration_s=1,
+        sample_fps=4,
+        cuts=[0.5],  # between samples 1 (0.25 s) and 2 (0.5 s): a new shot starts at sample 2
+        with_activity=True,
+    )
+    activity = [s.faces[0].activity for s in out]
+    assert activity[0] == 0.0  # no previous frame
+    assert activity[2] == 0.0  # previous frame is from the old shot
+    assert activity[1] > 0 and activity[3] > 0  # inside a shot the change is measured

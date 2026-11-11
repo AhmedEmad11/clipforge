@@ -14,10 +14,15 @@ from pathlib import Path
 
 from app.adapters.video.ffmpeg import MediaToolError, run_ffmpeg_progress
 from app.core.render_plan import OUTPUT_HEIGHT, OUTPUT_WIDTH, Layout, parse_loudnorm_json
+from app.core.shots import parse_scene_cuts
 from app.core.watermark import WatermarkOverlay, overlay_graph
 
-FACE_FRAME_W = 320
-FACE_FRAME_H = 240
+# Sampled frames are 640x480 (4:3, stretched): twice the detector's 320x240 input so there are
+# enough pixels around a mouth to measure talking. The detector halves them itself.
+FACE_FRAME_W = 640
+FACE_FRAME_H = 480
+SCENE_FRAME_W = 320
+SCENE_FRAME_H = 180
 CAPTIONS_FILE = "captions.ass"
 CROP_COMMANDS_FILE = "crop.cmd"
 _BASE = ["ffmpeg", "-hide_banner", "-nostdin", "-y"]
@@ -236,7 +241,7 @@ def build_thumbnail_args(src: str | Path, dst: str | Path, *, time_s: float) -> 
 def build_face_frames_args(
     src: str | Path, *, start_s: float, duration_s: float, sample_fps: float
 ) -> list[str]:
-    """Sampled frames as raw RGB at 320x240 on stdout. The frame is stretched to 4:3 (no
+    """Sampled frames as raw RGB at 640x480 on stdout. The frame is stretched to 4:3 (no
     letterbox): the detector reports boxes normalised to its input, so they map straight back."""
     return [
         *_BASE,
@@ -250,13 +255,62 @@ def build_face_frames_args(
         f"{duration_s:.3f}",
         "-an",
         "-vf",
-        f"fps={sample_fps:g},scale={FACE_FRAME_W}:{FACE_FRAME_H}",
+        f"fps={sample_fps:g}:round=up:start_time=0,scale={FACE_FRAME_W}:{FACE_FRAME_H}",
         "-f",
         "rawvideo",
         "-pix_fmt",
         "rgb24",
         "-",
     ]
+
+
+def build_scene_cut_args(
+    src: str | Path, *, start_s: float, duration_s: float, threshold: float
+) -> list[str]:
+    """Camera-cut detection over the clip range: every frame whose scene score beats the
+    threshold is printed by showinfo (stderr) with its exact `pts_time`, relative to the clip
+    start. Frames are reduced to 320x180 first, so this costs little more than decoding."""
+    return [
+        *_BASE,
+        "-v",
+        "info",
+        "-ss",
+        f"{start_s:.3f}",
+        "-i",
+        str(src),
+        "-t",
+        f"{duration_s:.3f}",
+        "-an",
+        "-vf",
+        f"scale={SCENE_FRAME_W}:{SCENE_FRAME_H},select='gt(scene,{threshold:g})',showinfo",
+        "-f",
+        "null",
+        "-",
+    ]
+
+
+def detect_scene_cuts(
+    src: str | Path,
+    *,
+    start_s: float,
+    duration_s: float,
+    threshold: float,
+    timeout: float = 300,
+) -> list[float]:
+    """Cut times (seconds from the clip start) in the clip range."""
+    args = build_scene_cut_args(src, start_s=start_s, duration_s=duration_s, threshold=threshold)
+    try:
+        result = subprocess.run(  # noqa: S603
+            args, capture_output=True, text=True, timeout=timeout, check=False
+        )
+    except FileNotFoundError as exc:
+        raise MediaToolError("ffmpeg is not installed on this worker") from exc
+    except subprocess.TimeoutExpired as exc:
+        raise MediaToolError(f"ffmpeg timed out after {timeout:.0f}s") from exc
+    if result.returncode != 0:
+        detail = (result.stderr.strip().splitlines() or ["unknown error"])[-1]
+        raise MediaToolError(f"ffmpeg could not scan for camera cuts: {detail}")
+    return parse_scene_cuts(result.stderr)
 
 
 def run_render(
@@ -334,7 +388,7 @@ def iter_face_frames(
     sample_fps: float,
     timeout: float = 600,
 ) -> Iterator[bytes]:
-    """Yield raw RGB frames (320x240x3 bytes each), one per sample, in time order."""
+    """Yield raw RGB frames (640x480x3 bytes each), one per sample, in time order."""
     import time
 
     size = FACE_FRAME_W * FACE_FRAME_H * 3
@@ -372,6 +426,8 @@ __all__ = [
     "Layout",
     "auto_crop_graph",
     "build_filter_complex",
+    "build_scene_cut_args",
+    "detect_scene_cuts",
     "build_render_args",
     "escape_filter_value",
     "extract_thumbnail",

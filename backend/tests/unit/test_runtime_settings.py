@@ -74,6 +74,11 @@ def test_fr_set_01_valid_values_are_coerced() -> None:
         ("caption_styles_enabled", ["nope"]),
         ("render_default_layout", "wide"),
         ("hook_seconds", 11),
+        ("scene_cut_threshold", 0.0),
+        ("scene_cut_threshold", 1.0),
+        ("face_sample_fps", 1),
+        ("face_sample_fps", 30),
+        ("follow_active_speaker", "on"),
         ("auto_render", "yes"),
         ("clip_min_s", float("nan")),
         ("not_a_setting", 1),
@@ -129,3 +134,15 @@ def test_fr_set_01_whisper_style_hint_may_be_empty_but_not_huge() -> None:
 def test_fr_hlt_03_clip_overrun_is_bounded() -> None:
     assert coerce_value("clip_overrun_s", 10) == 10.0
     assert "clip_overrun_s" in problems({"clip_overrun_s": -1})
+
+
+def test_fr_rnd_02_face_and_speaker_settings_are_editable() -> None:
+    clean = validate_values(
+        {"follow_active_speaker": False, "scene_cut_threshold": 0.25, "face_sample_fps": 8},
+        CURRENT,
+    )
+    assert clean == {
+        "follow_active_speaker": False,
+        "scene_cut_threshold": 0.25,
+        "face_sample_fps": 8.0,
+    }
