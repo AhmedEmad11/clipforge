@@ -59,8 +59,8 @@ export function CampaignDetail({ id }: { id: string }) {
   const remove = useMutation({
     mutationFn: () => deleteCampaign(id),
     onSuccess: () => {
-      queryClient.removeQueries({ queryKey: campaignKeys.detail(id) });
-      void queryClient.invalidateQueries({ queryKey: campaignKeys.all });
+      // Only the lists: refetching the deleted campaign would answer 404.
+      void queryClient.invalidateQueries({ queryKey: ["campaigns", "list"] });
       toast.success("Campaign deleted.");
       router.push("/campaigns");
     },
@@ -94,7 +94,6 @@ export function CampaignDetail({ id }: { id: string }) {
   }
 
   const c = query.data;
-  const version = c.updated_at;
   return (
     <div className="mx-auto max-w-4xl space-y-6">
       <div className="space-y-2">
@@ -124,7 +123,10 @@ export function CampaignDetail({ id }: { id: string }) {
           <CardTitle>Details</CardTitle>
         </CardHeader>
         <CardContent>
-          <CampaignFields key={version} campaign={c} />
+          <CampaignFields
+            key={JSON.stringify([c.name, c.link, c.deadline, c.status, c.notes, c.rules_text])}
+            campaign={c}
+          />
         </CardContent>
       </Card>
 
@@ -148,7 +150,7 @@ export function CampaignDetail({ id }: { id: string }) {
         </CardHeader>
         <CardContent>
           <ChecklistEditor
-            key={version}
+            key={JSON.stringify(c.checklist)}
             campaignId={c.id}
             checklist={c.checklist}
             onSave={(cl) => saveChecklist.mutate(cl)}
@@ -167,7 +169,7 @@ export function CampaignDetail({ id }: { id: string }) {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <WatermarkSection key={version} campaign={c} />
+          <WatermarkSection key={JSON.stringify(c.watermark)} campaign={c} />
         </CardContent>
       </Card>
 
