@@ -109,7 +109,8 @@ clipforge/
 ## 6. Commands
 
 ```
-make up          # docker compose up -d
+make up          # docker compose up -d --no-build
+make build       # rebuild images (frontend installs from the host pnpm store), then up
 make down
 make migrate     # alembic upgrade head
 make lint        # ruff + mypy + eslint + tsc

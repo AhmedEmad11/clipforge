@@ -4,12 +4,22 @@ COMPOSE := docker compose $(ENV_ARG) -f $(COMPOSE_FILE)
 CLIPFORGE_HOST_DIR ?= $(HOME)/ClipForge
 HAS_FRONTEND := $(wildcard frontend/package.json)
 
-.PHONY: up down logs migrate lint fmt test test-slow api-types backup restore
+.PHONY: up build down logs migrate lint fmt test test-slow api-types backup restore
 
 up:
 	mkdir -p $(CLIPFORGE_HOST_DIR)/media $(CLIPFORGE_HOST_DIR)/output $(CLIPFORGE_HOST_DIR)/models \
 		$(CLIPFORGE_HOST_DIR)/inbox/own $(CLIPFORGE_HOST_DIR)/inbox/campaign $(CLIPFORGE_HOST_DIR)/inbox/other
-	$(COMPOSE) up -d --build
+	$(COMPOSE) up -d --no-build
+
+# Rebuild the images (code is baked in), then start. The frontend image installs from the host
+# pnpm store, so fill it first; `pnpm fetch` only downloads what the store is missing.
+# SERVICES="api worker" rebuilds only those.
+build:
+ifneq ($(HAS_FRONTEND),)
+	pnpm -C frontend fetch
+endif
+	PNPM_STORE_DIR="$$(dirname "$$(pnpm -C frontend store path)")" $(COMPOSE) build $(SERVICES)
+	$(MAKE) up
 
 down:
 	$(COMPOSE) down

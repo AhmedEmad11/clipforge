@@ -4,7 +4,7 @@ A short guide for the owner. Details of each feature are in `SRS.md`; setup is i
 
 ## 1. Start the stack
 ```bash
-make up        # builds if needed, starts everything
+make up        # starts everything (after pulling new code: make build)
 ```
 Open the app at http://localhost:3000. The System page (or `curl localhost:8000/api/system/status`) tells you if a worker, Redis, Ollama or the disk needs attention.
 

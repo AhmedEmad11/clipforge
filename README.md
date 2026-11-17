@@ -12,7 +12,8 @@ ClipForge is a personal, single-user tool that turns long-form videos you are au
 ## Setup
 ```bash
 cp .env.example .env
-make up                     # builds and starts postgres, redis, api, worker, frontend
+make build                  # first time and after code changes: builds the images, then starts
+make up                     # starts postgres, redis, api, workers, frontend (no rebuild)
 curl localhost:8000/api/health
 ```
 Services (localhost only): API http://localhost:8000 (docs at `/docs`), frontend http://localhost:3000, Ollama http://localhost:11434, Postgres 5432, Redis 6379.
@@ -61,7 +62,8 @@ Enable it with `systemctl --user enable --now ollama`. Containers reach it at `h
 ## Make targets
 | Target | What it does |
 |---|---|
-| `make up` / `down` / `logs` | Start (with build), stop, tail logs |
+| `make up` / `down` / `logs` | Start (no rebuild), stop, tail logs |
+| `make build` | Rebuild images (`SERVICES="api worker"` for some), then start. The frontend installs from the host pnpm store, so only packages missing there are downloaded |
 | `make migrate` | `alembic upgrade head` in the api container |
 | `make fmt` | ruff fix + format |
 | `make lint` | ruff, ruff format check, mypy, frontend lint/typecheck |
