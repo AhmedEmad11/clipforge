@@ -151,6 +151,9 @@ services:
     build:
       context: ..
       dockerfile: infra/docker/frontend.Dockerfile
+      additional_contexts:
+        # Host pnpm store (`pnpm store path` minus the version dir); `make build` sets it.
+        pnpm-store: ${PNPM_STORE_DIR:-${HOME}/.local/share/pnpm/store}
       args:
         NEXT_PUBLIC_API_URL: http://localhost:8000
     ports:

@@ -1,3 +1,9 @@
 allowBuilds:
   sharp: true
   unrs-resolver: true
+# Also fetch the musl (Alpine) builds of native packages into the host store, so the frontend
+# Docker image can install from that store without downloading anything (see frontend.Dockerfile).
+supportedArchitectures:
+  os: [current, linux]
+  cpu: [current, x64]
+  libc: [current, glibc, musl]

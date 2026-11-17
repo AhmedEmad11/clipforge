@@ -6,9 +6,11 @@ WORKDIR /app
 
 FROM base AS deps
 COPY frontend/package.json frontend/pnpm-lock.yaml frontend/pnpm-workspace.yaml ./
-# The cache mount is a different filesystem from /app, so pnpm would silently put its store on
-# /app's disk instead (and re-download every package each build). Point it at the mount explicitly.
-RUN --mount=type=cache,id=clipforge-pnpm-store,target=/pnpm/store pnpm install --frozen-lockfile --store-dir /pnpm/store
+# Install from the host's pnpm store (the `pnpm-store` build context, see `make build`) instead of a
+# BuildKit cache mount: BuildKit's GC drops cache mounts after 48h unused, which made every rebuild
+# re-download ~100 MB on a metered link. The bind is writable but writes are discarded.
+RUN --mount=type=bind,from=pnpm-store,target=/pnpm/store,rw \
+    pnpm install --frozen-lockfile --prefer-offline --store-dir /pnpm/store
 
 FROM base AS build
 ARG NEXT_PUBLIC_API_URL=http://localhost:8000

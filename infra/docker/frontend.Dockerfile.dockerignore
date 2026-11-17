@@ -1,0 +1,7 @@
+# Build context is the repo root; only frontend/ is needed, and never the host's node_modules
+# (glibc binaries would overwrite the Alpine ones from the deps stage).
+**
+!frontend/
+frontend/node_modules
+frontend/.next
+frontend/tsconfig.tsbuildinfo
