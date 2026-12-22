@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ClipForge: captioned vertical clips, made on your machine</title>
+  <meta name="description" content="ClipForge is a self-hosted tool that turns long videos you are authorized to clip into captioned 9:16 clips for review.">
+  <meta name="color-scheme" content="light dark">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="ClipForge">
+  <meta property="og:description" content="Turn long videos you are authorized to clip into captioned 9:16 clips, on your own machine.">
+  <!-- TODO (owner): after the first deploy, make og:image an absolute URL (https://YOUR-DOMAIN/assets/og.jpg)
+       and add <meta property="og:url" content="https://YOUR-DOMAIN/">. -->
+  <meta property="og:image" content="assets/og.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="assets/fonts/geist-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="assets/fonts/Anton-Regular.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="stylesheet" href="styles.css">
+  <script src="script.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+
+  <header class="nav">
+    <div class="wrap nav-row">
+      <a class="wordmark" href="#main">ClipForge</a>
+      <nav aria-label="Main">
+        <a href="#how">How it works</a>
+        <a href="#install">Install</a>
+        <a href="https://github.com/AhmedEmad11/clipforge">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main" tabindex="-1">
+    <section class="hero wrap" aria-labelledby="hero-title">
+      <div class="hero-copy">
+        <h1 id="hero-title">
+          <span>Long video in.</span>
+          <span>Captioned <mark>clips out.</mark></span>
+        </h1>
+        <p class="lead">Turn videos you are authorized to clip into captioned vertical clips. Everything runs on your machine.</p>
+        <p class="actions">
+          <a class="button primary" href="#install">Install</a>
+          <a class="button" href="https://github.com/AhmedEmad11/clipforge">View on GitHub</a>
+        </p>
+      </div>
+
+      <figure class="demo">
+        <div class="demo-row">
+          <div class="source">
+            <img src="assets/source-frame.jpg" width="1920" height="1080" alt="A wide frame from a NASA interview, with a vertical crop window marked around the person speaking">
+            <div class="crop" aria-hidden="true"></div>
+          </div>
+          <div class="result">
+            <video id="clip" width="1080" height="1920" muted loop playsinline preload="metadata" poster="assets/clip-poster.jpg" aria-label="The finished vertical clip with captions, made from NASA footage">
+              <source src="assets/clip.mp4" type="video/mp4">
+            </video>
+          </div>
+        </div>
+        <figcaption>
+          <span>Footage: NASA, public domain. Clip made with ClipForge.</span>
+          <button type="button" class="button small" id="play-toggle" aria-controls="clip" hidden>Play</button>
+        </figcaption>
+      </figure>
+    </section>
+
+    <section class="section wrap" id="how" aria-labelledby="how-title">
+      <h2 id="how-title">How it works</h2>
+      <ol class="flow">
+        <li>
+          <h3>Drop a video in</h3>
+          <p>Copy a file into the inbox folder, upload it, or paste a URL.</p>
+        </li>
+        <li>
+          <h3>Transcribe and pick</h3>
+          <p>Whisper writes the transcript. Gemma, running in Ollama, picks the moments. ffmpeg renders them.</p>
+        </li>
+        <li>
+          <h3>Review</h3>
+          <p>Watch each clip, then keep or reject it. Edit the headline or captions, trim, and cut again.</p>
+        </li>
+        <li>
+          <h3>Post it yourself</h3>
+          <p>Upload the kept files to each platform, then log the links in ClipForge.</p>
+        </li>
+      </ol>
+      <a class="shot" href="assets/screen-review.png">
+        <img src="assets/screen-review.png" width="1440" height="900" loading="lazy" alt="The ClipForge review page, where each clip is watched and then kept or rejected">
+      </a>
+    </section>
+
+    <section class="section wrap" aria-labelledby="clip-title">
+      <h2 id="clip-title">What it does to a clip</h2>
+      <div class="split">
+        <dl class="traits">
+          <div>
+            <dt>Follows the speaker</dt>
+            <dd>The crop frames the person talking, judged from mouth movement, and resets at every camera cut.</dd>
+          </div>
+          <div>
+            <dt>Captions every word</dt>
+            <dd>Captions are timed to the words and burned into the video, in one of several styles.</dd>
+          </div>
+          <div>
+            <dt>Ends on a finished sentence</dt>
+            <dd>Clips snap to whole sentences. One can run a little past the length limit so the sentence can finish.</dd>
+          </div>
+          <div>
+            <dt>Checks campaign rules</dt>
+            <dd>Add a campaign's rules and watermark. A clip that fails a check cannot be kept unless you give a reason.</dd>
+          </div>
+        </dl>
+        <a class="shot" href="assets/screen-video.png">
+          <img src="assets/screen-video.png" width="1440" height="900" loading="lazy" alt="The ClipForge page for one video, with the player beside a timed transcript that follows along">
+        </a>
+      </div>
+    </section>
+
+    <section class="section wrap" aria-labelledby="local-title">
+      <div class="local">
+        <h2 id="local-title">Runs on your machine</h2>
+        <div>
+          <p class="big">No paid API. No automatic posting.</p>
+          <p>Transcription, highlight picking and rendering all happen locally. If you want a second opinion on the picks, you can hand a prompt file to Claude yourself and upload the answer. ClipForge never calls it.</p>
+          <ul>
+            <li>It is built for one user, on your own computer.</li>
+            <li>It never posts, likes, comments or follows for you.</li>
+            <li>Use it only on videos you are authorized to clip.</li>
+            <li>English only for now.</li>
+            <li>Speaker following is an estimate, so watch each clip before you post it.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="section wrap install" id="install" aria-labelledby="install-title">
+      <h2 id="install-title">Install</h2>
+      <p class="intro">This is a developer setup, run from a terminal. Check what you need before you start.</p>
+
+      <div class="needs">
+        <div>
+          <h3>You need</h3>
+          <ul>
+            <li>Windows with WSL2, or Linux.</li>
+            <li>Docker (Docker Desktop with WSL integration on Windows).</li>
+            <li>An NVIDIA GPU is recommended. CPU works but is slow: delete the <code>deploy:</code> block of <code>worker-gpu</code> in <code>infra/docker-compose.yml</code>.</li>
+            <li>12 GB of memory for WSL.</li>
+            <li><code>git</code>, <code>pnpm</code> and <code>make</code>.</li>
+            <li><a href="https://ollama.com">Ollama</a>.</li>
+          </ul>
+        </div>
+        <div>
+          <h3>You will download</h3>
+          <ul>
+            <li>The Gemma model: about 8 GB.</li>
+            <li>GPU worker packages: about 1.1 GB, during the build.</li>
+            <li>The Whisper model: about 1.6 GB, on the first transcription.</li>
+            <li>Docker base images and project packages, during the build.</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="steps">
+        <h3>Prepare</h3>
+        <p>Windows only. Put this in <code>%UserProfile%\.wslconfig</code>:</p>
+        <div class="code">
+          <pre><code>[wsl2]
+memory=12GB
+swap=8GB
+networkingMode=mirrored</code></pre>
+          <button type="button" class="copy" hidden>Copy</button>
+        </div>
+        <p>Then run this in PowerShell and restart Docker Desktop:</p>
+        <div class="code">
+          <pre><code>wsl --shutdown</code></pre>
+          <button type="button" class="copy" hidden>Copy</button>
+        </div>
+
+        <h3>Get the model</h3>
+        <p>Ollama must listen on <code>0.0.0.0:11434</code> so the containers can reach it. If it already runs as a service, set <code>OLLAMA_HOST=0.0.0.0:11434</code> in the service settings and restart it. Otherwise start it like this and leave it running:</p>
+        <div class="code">
+          <pre><code>OLLAMA_HOST=0.0.0.0:11434 ollama serve</code></pre>
+          <button type="button" class="copy" hidden>Copy</button>
+        </div>
+        <p class="warn">This address also exposes Ollama to your network, unless a firewall blocks it.</p>
+        <p>In a second terminal, download the model:</p>
+        <div class="code">
+          <pre><code>ollama pull gemma4:12b</code></pre>
+          <button type="button" class="copy" hidden>Copy</button>
+        </div>
+
+        <h3>Get ClipForge</h3>
+        <div class="code">
+          <pre><code>git clone https://github.com/AhmedEmad11/clipforge.git
+cd clipforge
+cp .env.example .env</code></pre>
+          <button type="button" class="copy" hidden>Copy</button>
+        </div>
+
+        <h3>Build and start</h3>
+        <p>The first time, and after you pull new code:</p>
+        <div class="code">
+          <pre><code>make build</code></pre>
+          <button type="button" class="copy" hidden>Copy</button>
+        </div>
+        <p>After that, start without rebuilding:</p>
+        <div class="code">
+          <pre><code>make up</code></pre>
+          <button type="button" class="copy" hidden>Copy</button>
+        </div>
+        <p>Stop it with:</p>
+        <div class="code">
+          <pre><code>make down</code></pre>
+          <button type="button" class="copy" hidden>Copy</button>
+        </div>
+
+        <h3>Check</h3>
+        <div class="code">
+          <pre><code>curl localhost:8000/api/health</code></pre>
+          <button type="button" class="copy" hidden>Copy</button>
+        </div>
+        <p>Then open <code>http://localhost:3000</code> in your browser.</p>
+
+        <h3>Make your first clip</h3>
+        <p>Copy an English video that you own into the inbox. Change the path to match your file:</p>
+        <div class="code">
+          <pre><code>mkdir -p ~/ClipForge/inbox/own/en
+cp /path/to/video.mp4 ~/ClipForge/inbox/own/en/</code></pre>
+          <button type="button" class="copy" hidden>Copy</button>
+        </div>
+        <p>For campaign or creator videos, use <code>inbox/campaign/&lt;name&gt;/en/</code>. Progress shows on the video's page, and clips appear under Review.</p>
+
+        <details>
+          <summary>Troubleshooting</summary>
+          <dl>
+            <dt>Nothing happens after <code>make up</code>, or Docker crashed</dt>
+            <dd>Check the free space on the disk that holds Docker's data. Never run <code>docker compose down -v</code>: it deletes the database.</dd>
+            <dt>Detection is slow at the start</dt>
+            <dd>Gemma is loading from disk. A cold load can take a few minutes.</dd>
+            <dt>"Ollama is not reachable" or the model is missing</dt>
+            <dd>Start Ollama, run <code>ollama pull gemma4:12b</code>, and check the Ollama URL in Settings.</dd>
+            <dt>Renders stay queued</dt>
+            <dd>The <code>worker-render</code> container is not running. Run <code>make logs</code>.</dd>
+            <dt>A video has no clips after detection</dt>
+            <dd>Automatic rendering may be off in Settings, or nothing was picked. Try Ask Claude on the video's page, or cut a clip by hand.</dd>
+          </dl>
+        </details>
+      </div>
+      <p class="visually-hidden" id="copy-status" role="status" aria-live="polite"></p>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap footer-row">
+      <a href="https://github.com/AhmedEmad11/clipforge">ClipForge on GitHub</a>
+      <p>Footage: NASA, public domain. NASA does not endorse ClipForge.</p>
+    </div>
+  </footer>
+</body>
+</html>

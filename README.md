@@ -7,6 +7,7 @@ ClipForge is a personal, single-user tool that turns long-form videos you are au
 - Docker Desktop with WSL integration enabled and the NVIDIA GPU runtime (current NVIDIA driver on Windows).
 - WSL settings: `%UserProfile%\.wslconfig` with `[wsl2]`, `memory=12GB`, `swap=8GB` and `networkingMode=mirrored` (mirrored networking lets containers reach Ollama running in WSL). Then run `wsl --shutdown` from Windows and restart Docker Desktop.
 - Ollama installed in WSL with `gemma4:12b` pulled, running as a user service (see Ollama below).
+- `git` and `make`.
 - [uv](https://docs.astral.sh/uv/) (installs Python 3.12), and pnpm via `corepack enable`.
 
 ## Setup
@@ -84,6 +85,9 @@ make backup BACKUP_ARGS="--exclude-renders" # media without renders and extracte
 make restore DUMP=~/ClipForge/backups/clipforge-<stamp>.dump MEDIA=~/ClipForge/backups/clipforge-<stamp>-media.tar
 ```
 `scripts/backup.sh --help` lists the options (`--dest`, `--host-dir`; `CLIPFORGE_BACKUP_DIR` sets the default folder). The postgres container must be running. `scripts/restore.sh DUMP --database NAME` restores into another database so you can inspect a backup without touching live data. Restore asks you to type the database name first. Output and inbox folders are plain files and are not archived. Daily use is described in `docs/WORKFLOW.md`; measured speed in `docs/PERFORMANCE.md`.
+
+## Landing page
+`landing/` is a static page (no build step, no external requests) with install instructions, deployed to Vercel with `landing` as the root directory. If the setup steps above change, update `landing/index.html` too.
 
 ## Backend development
 ```bash
