@@ -87,7 +87,7 @@ make restore DUMP=~/ClipForge/backups/clipforge-<stamp>.dump MEDIA=~/ClipForge/b
 `scripts/backup.sh --help` lists the options (`--dest`, `--host-dir`; `CLIPFORGE_BACKUP_DIR` sets the default folder). The postgres container must be running. `scripts/restore.sh DUMP --database NAME` restores into another database so you can inspect a backup without touching live data. Restore asks you to type the database name first. Output and inbox folders are plain files and are not archived. Daily use is described in `docs/WORKFLOW.md`; measured speed in `docs/PERFORMANCE.md`.
 
 ## Landing page
-`landing/` is a static page (no build step, no external requests) with install instructions, deployed to Vercel with `landing` as the root directory. If the setup steps above change, update `landing/index.html` too.
+`landing/` is a static page (no build step, no external requests) with install instructions, live at https://clipforge-pearl-two.vercel.app. The Vercel project `clipforge` uses `landing` as its root directory and redeploys on every push to `main`. If the setup steps above change, update `landing/index.html` too.
 
 ## Backend development
 ```bash
